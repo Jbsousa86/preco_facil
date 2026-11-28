@@ -1430,8 +1430,8 @@ app.post('/api/admin/home-slides/cities', async (req, res) => {
         const values = [slide_key, String(city).trim(), String(state).trim().toUpperCase(), String(title).trim(), String(body || ''), String(attribution || ''), background_color, border_color, Boolean(is_active)];
         const result = existing.rows.length
             ? await pool.query(
-                `UPDATE home_city_slides SET city = $2, state = $3, title = $4, body = $5, attribution = $6, background_color = $7, border_color = $8, is_active = $9 WHERE id = $10 RETURNING *`,
-                [values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], existing.rows[0].id]
+                `UPDATE home_city_slides SET city = $1, state = $2, title = $3, body = $4, attribution = $5, background_color = $6, border_color = $7, is_active = $8 WHERE id = $9 RETURNING *`,
+                [...values.slice(1), existing.rows[0].id]
             )
             : await pool.query(
                 `INSERT INTO home_city_slides (slide_key, city, state, title, body, attribution, background_color, border_color, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
