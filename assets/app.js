@@ -246,7 +246,7 @@ function renderResults(data) {
                     <div onclick="window.location.href='store_profile.html?id=${p.store_id}'" style="background:#fff; padding:10px; border-radius:12px; cursor:pointer; border:1px solid #f1f5f9; transition: transform 0.2s; display: flex; flex-direction: column; gap: 6px; position: relative;">
                         <div style="width:100%; height:90px; background:#f1f5f9; border-radius:8px; overflow:hidden; position:relative;">
                             ${p.image_url ? `<img src="${getFullUrl(p.image_url)}" style="width:100%; height:100%; object-fit:cover;">` : '<div style="display:flex; align-items:center; justify-content:center; height:100%; color:#cbd5e1;">📦</div>'}
-                            ${isPromo ? `<div style="position:absolute; top:4px; right:4px; background:var(--primary); color:#fff; font-size:0.55rem; padding:2px 6px; border-radius:4px; font-weight:800;">OFERTA</div>` : ''}
+                            ${isPromo ? `<div class="ac-offer-badge" style="position:absolute; top:4px; right:4px; background:var(--primary); color:#fff; font-size:0.55rem; padding:2px 6px; border-radius:4px; font-weight:800;">OFERTA</div>` : ''}
                         </div>
                         <div>
                             <span style="font-size:0.6rem; font-weight:700; color:#94a3b8; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block;">${p.store_name}</span>
@@ -276,7 +276,7 @@ function renderResults(data) {
                 <div onclick="window.location.href='store_profile.html?id=${p.store_id}'" style="background:#fff; padding:10px; border-radius:12px; cursor:pointer; border:1px solid #f1f5f9; display: flex; flex-direction: column; gap: 6px;">
                     <div style="width:100%; height:80px; background:#f1f5f9; border-radius:8px; overflow:hidden; position:relative;">
                         ${p.image_url ? `<img src="${getFullUrl(p.image_url)}" style="width:100%; height:100%; object-fit:cover;">` : '<div style="display:flex; align-items:center; justify-content:center; height:100%; color:#cbd5e1;">📦</div>'}
-                        ${isPromo ? `<div style="position:absolute; top:4px; right:4px; background:var(--primary); color:#fff; font-size:0.55rem; padding:2px 6px; border-radius:4px; font-weight:800;">OFERTA</div>` : ''}
+                        ${isPromo ? `<div class="ac-offer-badge" style="position:absolute; top:4px; right:4px; background:var(--primary); color:#fff; font-size:0.55rem; padding:2px 6px; border-radius:4px; font-weight:800;">OFERTA</div>` : ''}
                     </div>
                     <div>
                         <span style="font-size:0.6rem; font-weight:700; color:#94a3b8; text-transform:uppercase;">${p.store_name}</span>
@@ -407,9 +407,9 @@ async function loadCheapest() {
                     const finalPrice = isPromo ? p.promo_price : p.price;
                     return `
                     <div onclick="window.location.href='store_profile.html?id=${p.store_id}'" style="background:#fff; padding:8px; border-radius:12px; border:1px solid #e2e8f0; cursor:pointer; text-align:center; display: flex; flex-direction: column; gap: 4px; position:relative;">
-                        ${isPromo ? `<div style="position:absolute; top:4px; right:4px; background:var(--primary); color:#fff; font-size:0.55rem; padding:2px 6px; border-radius:4px; font-weight:800; z-index:1;">OFERTA 🔥</div>` : ''}
-                        <div style="width: 100%; height: 90px; background: #f1f5f9; border-radius: 8px; overflow: hidden; margin-bottom: 4px;">
+                        <div style="width: 100%; height: 90px; background: #f1f5f9; border-radius: 8px; overflow: hidden; margin-bottom: 4px; position:relative;">
                             ${p.image_url ? `<img src="${getFullUrl(p.image_url)}" style="width:100%; height:100%; object-fit:cover;">` : '<div style="display:flex; align-items:center; justify-content:center; height:100%; color:#94a3b8; font-size:1.5rem;">📦</div>'}
+                            ${isPromo ? `<div class="ac-offer-badge" style="position:absolute; top:4px; right:4px; background:var(--primary); color:#fff; font-size:0.55rem; line-height:1.2; padding:2px 5px; border-radius:4px; font-weight:800; z-index:1;">OFERTA 🔥</div>` : ''}
                         </div>
                         <div style="font-size: 1rem; font-weight: 800; color: var(--success);">R$ ${parseFloat(finalPrice).toFixed(2).replace('.', ',')}</div>
                         <span style="font-size:0.6rem; color:#94a3b8; font-weight:700; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.store_name}</span>
