@@ -480,7 +480,15 @@ app.post('/api/products', async (req, res) => {
         // Etapa 2: Insere ou atualiza o preço na tabela `prices`.
         let promoExpires = null;
         if (finalPromoPrice !== null) {
-            promoExpires = promo_expires_at ? new Date(promo_expires_at) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+            if (promo_expires_at) {
+                const normalizedExpires = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(String(promo_expires_at).trim())
+                    ? `${String(promo_expires_at).trim()}-03:00`
+                    : promo_expires_at;
+                const parsedExpires = new Date(normalizedExpires);
+                promoExpires = !Number.isNaN(parsedExpires.getTime()) ? parsedExpires : new Date(Date.now() + 24 * 60 * 60 * 1000);
+            } else {
+                promoExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
+            }
         }
         
         const upsertPriceQuery = `
@@ -497,7 +505,7 @@ app.post('/api/products', async (req, res) => {
         await client.query(upsertPriceQuery, [store_id, productId, finalPrice, image_url, finalPromoPrice, promoExpires, req.body.is_highlighted || false]);
 
         await client.query('COMMIT');
-        if (finalPromoPrice !== null) {
+        if (finalPromoPrice !== null && promoExpires > new Date()) {
             try {
                 const storeLocation = await pool.query('SELECT city, state FROM stores WHERE id = $1', [store_id]);
                 if (storeLocation.rows.length) {

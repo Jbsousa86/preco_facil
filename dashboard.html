@@ -1296,6 +1296,11 @@
                     finalImageUrl = document.getElementById('existing-image-url')?.value || '';
                 }
 
+                const rawPromoExpires = document.getElementById('prod-promo-expires').value;
+                const promoExpiresIso = rawPromoExpires && !Number.isNaN(new Date(rawPromoExpires).getTime())
+                    ? new Date(rawPromoExpires).toISOString()
+                    : null;
+
                 const res = await fetch(`${API_BASE_URL}/api/products`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1304,7 +1309,7 @@
                         price: priceInput.value,
                         category: categoryInput.value,
                         promo_price: promoInput.value || null,
-                        promo_expires_at: document.getElementById('prod-promo-expires').value || null,
+                        promo_expires_at: promoExpiresIso,
                         image_url: finalImageUrl,
                         store_id: storeId
                     })
@@ -1412,9 +1417,9 @@
             document.getElementById('prod-category').value = p.category;
             document.getElementById('prod-promo').value = p.promo_price || '';
             
-            if (p.promo_expires_at) {
-                const date = new Date(p.promo_expires_at);
-                const localStr = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            const promoExpiresDate = p.promo_expires_at ? new Date(p.promo_expires_at) : null;
+            if (promoExpiresDate && !Number.isNaN(promoExpiresDate.getTime()) && promoExpiresDate > new Date()) {
+                const localStr = new Date(promoExpiresDate.getTime() - promoExpiresDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
                 document.getElementById('prod-promo-expires').value = localStr;
             } else {
                 document.getElementById('prod-promo-expires').value = '';
