@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mercado-local-v117';
+const CACHE_NAME = 'mercado-local-v118';
 const FILES_TO_CACHE = [
     '/', '/index.html', '/assets/style.css', '/assets/app.js',
     '/manifest.json', '/assets/pwa-icon.svg'
@@ -62,9 +62,17 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const target = new URL(event.notification.data?.url || '/', self.location.origin);
-    if (target.origin !== self.location.origin) return;
+    let target;
+    try {
+        target = new URL(event.notification.data?.url || '/', self.location.origin);
+    } catch (error) {
+        target = new URL('/', self.location.origin);
+    }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') return;
     event.waitUntil((async () => {
+        if (target.origin !== self.location.origin) {
+            return self.clients.openWindow(target.href);
+        }
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         for (const client of windows) {
             if (new URL(client.url).origin === target.origin) {

@@ -965,8 +965,19 @@ app.post('/api/admin/notifications', async (req, res) => {
             if (!storeResult.rows.length) return res.status(404).json({ error: 'Loja não encontrada.' });
             const store = storeResult.rows[0];
             if (store.is_blocked) return res.status(400).json({ error: 'Esta loja está bloqueada.' });
-            const hasExternal = Boolean(store.external_url && String(store.external_url).trim());
-            targetUrl = hasExternal ? `/transition.html?id=${store.id}` : `/store_profile.html?id=${store.id}`;
+            const rawExternal = store.external_url ? String(store.external_url).trim() : '';
+            targetUrl = `/store_profile.html?id=${store.id}`;
+            if (rawExternal) {
+                const normalizedExternal = /^https?:\/\//i.test(rawExternal)
+                    ? rawExternal
+                    : `https://${rawExternal.replace(/^\/\//, '')}`;
+                try {
+                    const parsedExternal = new URL(normalizedExternal);
+                    if (parsedExternal.protocol === 'http:' || parsedExternal.protocol === 'https:') {
+                        targetUrl = parsedExternal.href;
+                    }
+                } catch (err) {}
+            }
             tag = `partner-${store.id}-${Date.now()}`;
             if (!allCities && !/^\d{8}$/.test(cleanCep)) {
                 if (!store.city || !store.state) {

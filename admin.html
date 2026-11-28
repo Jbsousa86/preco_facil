@@ -5,6 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Master Admin - Mercado Local</title>
+    <link rel="icon" href="assets/logo.png" type="image/png" />
+    <link rel="apple-touch-icon" href="assets/logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -1888,8 +1890,12 @@
             document.getElementById('partner-push-all-cities').checked = false;
             document.getElementById('partner-push-feedback').textContent = '';
             const hasCity = Boolean(store.city && store.state);
+            const hasExternal = Boolean(store.external_url && String(store.external_url).trim());
+            const destinationDesc = hasExternal
+                ? `abre direto: ${String(store.external_url).trim()}`
+                : `abre o perfil da loja (store_profile.html?id=${store.id})`;
             document.getElementById('partner-push-target').textContent = hasCity
-                ? `Destino: ${store.city} / ${store.state} • Ao tocar, abre o link do parceiro (transition.html?id=${store.id}).`
+                ? `Destino: ${store.city} / ${store.state} • Ao tocar, ${destinationDesc}.`
                 : 'Atenção: este parceiro está sem cidade/UF cadastradas. Edite o CEP do parceiro ou marque "Enviar para todas as cidades".';
             document.getElementById('partner-push-modal').style.display = 'flex';
         }
