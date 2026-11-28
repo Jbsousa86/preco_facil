@@ -930,13 +930,23 @@ app.delete('/api/notifications/subscribe', async (req, res) => {
 app.use('/api/admin', requireAdminSecret);
 
 app.post('/api/admin/notifications', async (req, res) => {
-    const { title, body, city, state, all_cities } = req.body || {};
+    const { title, body, cep, all_cities } = req.body || {};
     const allCities = all_cities === true;
     if (!String(title || '').trim() || !String(body || '').trim() ||
-        (!allCities && (!String(city || '').trim() || !/^[A-Za-z]{2}$/.test(String(state || ''))))) {
-        return res.status(400).json({ error: 'Informe título, mensagem e cidade/UF, ou selecione todas as cidades.' });
+        (!allCities && !/^\d{8}$/.test(String(cep || '').replace(/\D/g, '')))) {
+        return res.status(400).json({ error: 'Informe título, mensagem e um CEP válido, ou selecione todas as cidades.' });
     }
     try {
+        let city = null;
+        let state = null;
+        if (!allCities) {
+            const cepResponse = await fetch(`https://viacep.com.br/ws/${String(cep).replace(/\D/g, '')}/json/`, { timeout: 8000 });
+            if (!cepResponse.ok) return res.status(502).json({ error: 'Não foi possível consultar o CEP agora. Tente novamente.' });
+            const cepData = await cepResponse.json();
+            if (cepData.erro || !cepData.localidade || !cepData.uf) return res.status(400).json({ error: 'CEP não encontrado. Confira o número informado.' });
+            city = cepData.localidade;
+            state = cepData.uf;
+        }
         const result = await sendCityPush(pool, {
             city, state, allCities,
             notification: {
@@ -946,7 +956,7 @@ app.post('/api/admin/notifications', async (req, res) => {
             }
         });
         if (!result.configured) return res.status(503).json({ error: 'Notificações push ainda não estão configuradas no servidor.' });
-        res.json({ success: true, sent: result.sent });
+        res.json({ success: true, all_cities: allCities, city, state, ...result });
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

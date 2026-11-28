@@ -540,11 +540,10 @@
                     <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;"><button type="submit" class="btn-primary" style="width:auto;padding:0 20px;">Publicar na agenda geral</button><span id="admin-event-feedback" role="status" style="color:#64748b;"></span></div>
                 </form>
                 <form id="admin-push-form" onsubmit="sendAdminCityNotification(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:24px;padding:18px;border:1px solid #fde68a;border-radius:14px;background:#fffbeb;">
-                    <div style="grid-column:1/-1;"><h3 style="margin:0 0 4px;">🔔 Aviso para os clientes</h3><p style="margin:0;color:#64748b;">Envie, por exemplo, uma atualização sobre a farmácia de plantão.</p></div>
+                    <div style="grid-column:1/-1;"><h3 style="margin:0 0 4px;">🔔 Aviso para os clientes</h3><p style="margin:0;color:#64748b;">Informe o CEP para o sistema localizar os dispositivos inscritos naquela cidade. Também é possível enviar para todas.</p></div>
                     <label style="font-weight:700;">Título<input name="title" required maxlength="100" placeholder="Farmácia de plantão atualizada" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
                     <label style="font-weight:700;">Mensagem<input name="body" required maxlength="240" placeholder="Confira a farmácia de plantão de hoje." style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
-                    <label style="font-weight:700;">Cidade<input name="city" required maxlength="120" placeholder="Ex.: Riachinho" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
-                    <label style="font-weight:700;">UF<input name="state" required maxlength="2" placeholder="TO" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
+                    <label style="font-weight:700;">CEP de destino<input name="cep" required inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="Ex.: 77330-000" oninput="this.value=this.value.replace(/[^0-9-]/g,'').slice(0,9)" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
                     <label style="display:flex;align-items:center;gap:8px;font-weight:700;"><input name="all_cities" type="checkbox" onchange="syncAdminPushCity()"> Enviar para todas as cidades</label>
                     <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;"><button type="submit" class="btn-primary" style="width:auto;padding:0 20px;background:#b45309;">Enviar aviso</button><span id="admin-push-feedback" role="status" style="color:#64748b;"></span></div>
                 </form>
@@ -1265,14 +1264,9 @@
         function syncAdminPushCity() {
             const form = document.getElementById('admin-push-form');
             const allCities = form.elements.all_cities.checked;
-            form.elements.city.required = !allCities;
-            form.elements.state.required = !allCities;
-            form.elements.city.disabled = allCities;
-            form.elements.state.disabled = allCities;
-            if (allCities) {
-                form.elements.city.value = '';
-                form.elements.state.value = '';
-            }
+            form.elements.cep.required = !allCities;
+            form.elements.cep.disabled = allCities;
+            if (allCities) form.elements.cep.value = '';
         }
 
         async function sendAdminCityNotification(event) {
@@ -1286,7 +1280,14 @@
                 const response = await fetchAdmin('api/admin/notifications', { method: 'POST', body: JSON.stringify(payload) });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || 'Não foi possível enviar o aviso.');
-                feedback.textContent = `Aviso enviado para ${result.sent} dispositivo(s).`;
+                const destination = result.all_cities ? 'todas as cidades' : `${result.city} / ${result.state}`;
+                if (result.matched === 0) {
+                    feedback.textContent = `O CEP corresponde a ${destination}, mas nenhum dispositivo está inscrito nessa cidade.`;
+                } else if (result.sent > 0) {
+                    feedback.textContent = `Aviso encaminhado para ${result.sent} de ${result.matched} dispositivo(s) de ${destination}.${result.failed ? ` ${result.failed} falharam.` : ''}`;
+                } else {
+                    feedback.textContent = `${result.matched} inscrição(ões) encontrada(s) para ${destination}, mas o serviço recusou o envio. ${result.removed ? `${result.removed} inscrição(ões) vencida(s) foram removidas.` : 'Verifique as chaves push e a inscrição do celular.'}`;
+                }
                 form.reset();
                 syncAdminPushCity();
             } catch (error) {

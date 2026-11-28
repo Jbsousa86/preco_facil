@@ -102,7 +102,7 @@ async function sendWebPush(subscription, payload) {
 
 async function sendCityPush(pool, { city, state, allCities = false, notification }) {
     const enabled = process.env.PUSH_VAPID_PUBLIC_KEY && process.env.PUSH_VAPID_PRIVATE_KEY;
-    if (!enabled) return { sent: 0, configured: false };
+    if (!enabled) return { matched: 0, sent: 0, failed: 0, removed: 0, configured: false };
 
     const params = [];
     let audience = 'TRUE';
@@ -112,22 +112,27 @@ async function sendCityPush(pool, { city, state, allCities = false, notification
     }
     const subscriptions = await pool.query(`SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE ${audience}`, params);
     let sent = 0;
+    let failed = 0;
+    let removed = 0;
     await Promise.all(subscriptions.rows.map(async subscription => {
         try {
             const response = await sendWebPush(subscription, notification);
             if (response.status === 404 || response.status === 410) {
                 await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [subscription.id]);
+                removed++;
             } else if (response.ok) {
                 sent++;
             } else {
+                failed++;
                 const detail = await response.text().catch(() => '');
                 console.warn('Push provider rejected notification:', response.status, detail.slice(0, 300));
             }
         } catch (error) {
+            failed++;
             console.warn('Could not send push notification:', error.message);
         }
     }));
-    return { sent, configured: true };
+    return { matched: subscriptions.rows.length, sent, failed, removed, configured: true };
 }
 
 module.exports = { sendCityPush, isSupportedPushEndpoint };
