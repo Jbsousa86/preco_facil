@@ -202,7 +202,9 @@ async function initializeDatabase() {
         await pool.query(`
             CREATE TABLE IF NOT EXISTS events (
                 id SERIAL PRIMARY KEY,
-                store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+                store_id INTEGER REFERENCES stores(id) ON DELETE CASCADE,
+                city TEXT,
+                state VARCHAR(2),
                 title TEXT NOT NULL,
                 category VARCHAR(40) NOT NULL,
                 description TEXT NOT NULL DEFAULT '',
@@ -215,6 +217,8 @@ async function initializeDatabase() {
                 highlight TEXT DEFAULT '',
                 image_url TEXT DEFAULT '',
                 repeat_weekly BOOLEAN NOT NULL DEFAULT FALSE,
+                catalog_only BOOLEAN NOT NULL DEFAULT FALSE,
+                all_cities BOOLEAN NOT NULL DEFAULT FALSE,
                 status VARCHAR(20) NOT NULL DEFAULT 'pending',
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -224,6 +228,12 @@ async function initializeDatabase() {
             CREATE INDEX IF NOT EXISTS events_city_status_date_idx ON events (status, event_date);
             CREATE INDEX IF NOT EXISTS events_store_id_idx ON events (store_id);
         `).catch(e => console.error('Erro ao criar tabela de eventos:', e.message));
+        await pool.query('ALTER TABLE events ADD COLUMN IF NOT EXISTS catalog_only BOOLEAN NOT NULL DEFAULT FALSE')
+            .catch(e => console.error('Erro ao atualizar escopo dos eventos:', e.message));
+        await pool.query('ALTER TABLE events ADD COLUMN IF NOT EXISTS all_cities BOOLEAN NOT NULL DEFAULT FALSE')
+            .catch(e => console.error('Erro ao atualizar alcance dos eventos:', e.message));
+        await pool.query('ALTER TABLE events ALTER COLUMN store_id DROP NOT NULL; ALTER TABLE events ADD COLUMN IF NOT EXISTS city TEXT; ALTER TABLE events ADD COLUMN IF NOT EXISTS state VARCHAR(2)')
+            .catch(e => console.error('Erro ao permitir eventos sem lojista:', e.message));
 
         
         await pool.query(`
@@ -1073,13 +1083,19 @@ app.get('/api/prices/cheapest', async (req, res) => {
 
 // Agenda pública: retorna eventos aprovados somente da cidade/UF informadas pelo CEP.
 app.get('/api/events', async (req, res) => {
-    const { city, state, category, search } = req.query;
+    const { city, state, category, search, store_id } = req.query;
     if (!city || !String(city).trim() || !state || !String(state).trim()) {
         return res.status(400).json({ error: 'CUSTOMER_CITY_REQUIRED' });
     }
     try {
         const params = [String(city).trim(), String(state).trim()];
         let filters = '';
+        let visibilityFilter = ' AND COALESCE(e.catalog_only, FALSE) = FALSE';
+        if (store_id && Number.isInteger(Number(store_id)) && Number(store_id) > 0) {
+            params.push(Number(store_id));
+            filters += ` AND e.store_id = $${params.length}`;
+            visibilityFilter = '';
+        }
         if (category) {
             params.push(category);
             filters += ` AND e.category = $${params.length}`;
@@ -1090,21 +1106,31 @@ app.get('/api/events', async (req, res) => {
         }
         const result = await pool.query(
             `WITH dated_events AS (
-                SELECT e.*, s.name AS store_name, s.phone AS store_phone, s.city, s.state,
+                SELECT e.id, e.store_id, e.title, e.category, e.description, e.event_date,
+                       e.start_time, e.end_time, e.venue, e.admission_type, e.admission_price,
+                       e.highlight, e.image_url, e.repeat_weekly, e.catalog_only, e.all_cities,
+                       e.status, e.created_at, e.updated_at,
+                       COALESCE(s.name, CASE WHEN e.all_cities THEN 'Evento da plataforma' ELSE 'Evento global' END) AS store_name,
+                       s.phone AS store_phone,
+                       COALESCE(s.city, e.city) AS event_city, COALESCE(s.state, e.state) AS event_state,
                        s.street AS store_street, s.number AS store_number, s.neighborhood AS store_neighborhood,
                        CASE WHEN e.repeat_weekly AND e.event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date)
                             THEN e.event_date + (CEIL((((CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date - e.event_date)::numeric) / 7) * 7)::integer
                             ELSE e.event_date END AS next_event_date
-                FROM events e JOIN stores s ON s.id = e.store_id
+                FROM events e LEFT JOIN stores s ON s.id = e.store_id
                 WHERE e.status = 'approved'
-                  AND (s.is_blocked IS NULL OR s.is_blocked = FALSE)
-                  AND unaccent(lower(s.city)) = unaccent(lower($1))
-                  AND lower(s.state) = lower($2)
+                  AND (s.id IS NULL OR s.is_blocked IS NULL OR s.is_blocked = FALSE)
+                  AND (e.all_cities = TRUE OR (
+                       unaccent(lower(COALESCE(s.city, e.city))) = unaccent(lower($1))
+                       AND lower(COALESCE(s.state, e.state)) = lower($2)
+                  ))
+                  ${visibilityFilter}
             )
             SELECT e.id, e.store_id, e.title, e.category, e.description,
                    e.next_event_date AS event_date, e.start_time, e.end_time, e.venue,
                    e.admission_type, e.admission_price, e.highlight, e.image_url,
-                   e.repeat_weekly, e.store_name, e.store_phone, e.city, e.state,
+                   e.repeat_weekly, e.store_name, e.store_phone,
+                   COALESCE(e.event_city, $1) AS city, COALESCE(e.event_state, $2) AS state,
                    e.store_street, e.store_number, e.store_neighborhood
             FROM dated_events e
             WHERE e.next_event_date >= ((CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date) ${filters}
@@ -1119,24 +1145,20 @@ app.get('/api/events', async (req, res) => {
     }
 });
 
-app.get('/api/admin/events', async (req, res) => {
-    const status = req.query.status || 'pending';
+app.get('/api/merchant/events', async (req, res) => {
+    const storeId = Number(req.query.store_id);
+    if (!Number.isInteger(storeId) || storeId <= 0) return res.status(400).json({ error: 'STORE_REQUIRED' });
     try {
-        const result = await pool.query(
-            `SELECT e.*, s.name AS store_name, s.city, s.state FROM events e JOIN stores s ON s.id = e.store_id
-             WHERE ($1 = 'all' OR e.status = $1)
-             ORDER BY CASE e.status WHEN 'pending' THEN 0 ELSE 1 END, e.event_date, e.created_at DESC`,
-            [status]
-        );
+        const result = await pool.query('SELECT id, title, category, event_date, start_time, end_time, venue, status, repeat_weekly, created_at FROM events WHERE store_id = $1 AND catalog_only = TRUE ORDER BY event_date DESC, created_at DESC', [storeId]);
         res.json(result.rows);
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.post('/api/admin/events', async (req, res) => {
+app.post('/api/merchant/events', async (req, res) => {
     const { store_id, title, category, description, event_date, start_time, end_time, venue, admission_type, admission_price, highlight, image_url, repeat_weekly } = req.body;
     const validCategories = ['music','party','fair','food','sports','community'];
     if (!store_id || !String(title || '').trim() || !validCategories.includes(category) || !event_date || !start_time || !String(venue || '').trim()) {
-        return res.status(400).json({ error: 'Informe loja, nome, categoria, data, horário e local do evento.' });
+        return res.status(400).json({ error: 'Informe nome, categoria, data, horário e local do evento.' });
     }
     const localToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(event_date)) || String(event_date) < localToday) {
@@ -1148,14 +1170,93 @@ app.post('/api/admin/events', async (req, res) => {
     try {
         const store = await pool.query('SELECT id, city, state FROM stores WHERE id = $1 AND (is_blocked IS NULL OR is_blocked = FALSE)', [store_id]);
         if (!store.rows.length || !store.rows[0].city || !store.rows[0].state) {
-            return res.status(400).json({ error: 'A loja precisa ter cidade e UF cadastradas antes de publicar eventos.' });
+            return res.status(400).json({ error: 'A loja precisa ter cidade e UF cadastradas antes de cadastrar eventos.' });
         }
         const result = await pool.query(
-            `INSERT INTO events (store_id, title, category, description, event_date, start_time, end_time, venue, admission_type, admission_price, highlight, image_url, repeat_weekly, status)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'approved') RETURNING id, status`,
+            'INSERT INTO events (store_id, title, category, description, event_date, start_time, end_time, venue, admission_type, admission_price, highlight, image_url, repeat_weekly, catalog_only, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,TRUE,\'approved\') RETURNING id, status',
             [store_id, String(title).trim(), category, String(description || ''), event_date, start_time, end_time || null, String(venue).trim(), admission_type === 'paid' ? 'paid' : 'free', admission_type === 'paid' && admission_price ? admission_price : null, String(highlight || ''), String(image_url || ''), Boolean(repeat_weekly)]
         );
         res.status(201).json({ ...result.rows[0], city: store.rows[0].city, state: store.rows[0].state });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.patch('/api/merchant/events/:id/cancel', async (req, res) => {
+    const storeId = Number(req.body.store_id);
+    if (!Number.isInteger(storeId) || storeId <= 0) return res.status(400).json({ error: 'STORE_REQUIRED' });
+    try {
+        const result = await pool.query("UPDATE events SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND store_id = $2 AND catalog_only = TRUE AND status IN ('pending','approved') RETURNING id, status", [req.params.id, storeId]);
+        if (!result.rows.length) return res.status(404).json({ error: 'EVENT_NOT_FOUND' });
+        res.json(result.rows[0]);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/admin/events', async (req, res) => {
+    const status = req.query.status || 'pending';
+    try {
+        const result = await pool.query(
+            `SELECT e.*, CASE WHEN e.all_cities THEN 'Evento da plataforma' ELSE COALESCE(s.name, 'Evento global') END AS store_name,
+                    COALESCE(s.city, e.city) AS city, COALESCE(s.state, e.state) AS state
+             FROM events e LEFT JOIN stores s ON s.id = e.store_id
+             WHERE ($1 = 'all' OR e.status = $1)
+             ORDER BY CASE e.status WHEN 'pending' THEN 0 ELSE 1 END, e.event_date, e.created_at DESC`,
+            [status]
+        );
+        res.json(result.rows);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/admin/events', async (req, res) => {
+    const { store_id, city, state, all_cities, title, category, description, event_date, start_time, end_time, venue, admission_type, admission_price, highlight, image_url, repeat_weekly } = req.body;
+    const appliesToAllCities = all_cities === true;
+    const validCategories = ['music','party','fair','food','sports','community'];
+    if (!String(title || '').trim() || !validCategories.includes(category) || !event_date || !start_time || !String(venue || '').trim()) {
+        return res.status(400).json({ error: 'Informe nome, categoria, data, horário e local do evento.' });
+    }
+    const localToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(event_date)) || String(event_date) < localToday) {
+        return res.status(400).json({ error: 'A data do evento precisa ser hoje ou uma data futura.' });
+    }
+    if (admission_type === 'paid' && (!Number.isFinite(Number(admission_price)) || Number(admission_price) < 0)) {
+        return res.status(400).json({ error: 'Informe um valor válido para a entrada.' });
+    }
+    try {
+        let storeId = null;
+        let eventCity = String(city || '').trim();
+        let eventState = String(state || '').trim().toUpperCase();
+        if (appliesToAllCities && store_id) {
+            return res.status(400).json({ error: 'Eventos para todas as cidades não podem ter lojista vinculado.' });
+        }
+        if (appliesToAllCities) {
+            eventCity = null;
+            eventState = null;
+        } else if (store_id) {
+            storeId = Number(store_id);
+            if (!Number.isInteger(storeId) || storeId <= 0) return res.status(400).json({ error: 'Loja inválida.' });
+            const store = await pool.query('SELECT id, city, state FROM stores WHERE id = $1 AND (is_blocked IS NULL OR is_blocked = FALSE)', [storeId]);
+            if (!store.rows.length || !store.rows[0].city || !store.rows[0].state) {
+                return res.status(400).json({ error: 'A loja precisa ter cidade e UF cadastradas antes de publicar eventos.' });
+            }
+            eventCity = store.rows[0].city;
+            eventState = store.rows[0].state;
+        } else if (!eventCity || !/^[A-Z]{2}$/.test(eventState)) {
+            return res.status(400).json({ error: 'Informe a cidade e a UF do evento global.' });
+        }
+        const result = await pool.query(
+            `INSERT INTO events (store_id, city, state, title, category, description, event_date, start_time, end_time, venue, admission_type, admission_price, highlight, image_url, repeat_weekly, all_cities, status)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'approved') RETURNING id, status`,
+            [storeId, eventCity, eventState, String(title).trim(), category, String(description || ''), event_date, start_time, end_time || null, String(venue).trim(), admission_type === 'paid' ? 'paid' : 'free', admission_type === 'paid' && admission_price ? admission_price : null, String(highlight || ''), String(image_url || ''), Boolean(repeat_weekly), appliesToAllCities]
+        );
+        res.status(201).json({ ...result.rows[0], city: eventCity, state: eventState, all_cities: appliesToAllCities });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/admin/events/:id', async (req, res) => {
+    const eventId = Number(req.params.id);
+    if (!Number.isInteger(eventId) || eventId <= 0) return res.status(400).json({ error: 'EVENT_ID_INVALID' });
+    try {
+        const result = await pool.query('DELETE FROM events WHERE id = $1 RETURNING id', [eventId]);
+        if (!result.rows.length) return res.status(404).json({ error: 'EVENT_NOT_FOUND' });
+        res.json({ id: result.rows[0].id, deleted: true });
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

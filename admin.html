@@ -511,11 +511,20 @@
         <section id="section-events" style="display:none;">
             <div class="table-card">
                 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;">
-                    <div><h2 style="margin:0 0 6px;">📅 Cadastro e gestão da agenda</h2><p style="margin:0;color:#64748b;">Cadastre e publique eventos oficiais vinculados à cidade da loja.</p></div>
-                    <select id="admin-event-status-filter" onchange="loadAdminEvents()" style="padding:10px;border:1px solid #cbd5e1;border-radius:8px;"><option value="pending">Legados pendentes</option><option value="approved">Publicados</option><option value="rejected">Legados não aprovados</option><option value="cancelled">Cancelados</option><option value="all">Todos</option></select>
+                    <div><h2 style="margin:0 0 6px;">📅 Cadastro e gestão da agenda</h2><p style="margin:0;color:#64748b;">Publique eventos de uma cidade ou eventos da plataforma para todas as cidades.</p></div>
+                    <select id="admin-event-status-filter" onchange="loadAdminEvents()" style="padding:10px;border:1px solid #cbd5e1;border-radius:8px;"><option value="all">Todos os eventos</option><option value="pending">Pendentes</option><option value="approved">Publicados</option><option value="rejected">Não aprovados</option><option value="cancelled">Cancelados</option></select>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px;">
+                    <strong>Visualizar eventos:</strong>
+                    <input id="admin-events-view" type="hidden" value="city">
+                    <button id="admin-events-by-city-tab" type="button" class="btn-primary" onclick="setAdminEventsView('city')" style="width:auto;padding:0 16px;">Agrupados por cidade</button>
+                    <button id="admin-events-general-tab" type="button" class="btn-primary" onclick="setAdminEventsView('general')" style="width:auto;padding:0 16px;background:#64748b;">Lista geral</button>
                 </div>
                 <form id="admin-event-form" onsubmit="createAdminEvent(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:24px;padding:18px;border:1px solid #dbeafe;border-radius:14px;background:#f8fbff;">
-                    <label style="font-weight:700;">Loja e cidade<select name="store_id" required style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"><option value="">Selecione a loja</option></select></label>
+                    <label style="font-weight:700;">Vínculo do evento<select name="store_id" onchange="syncAdminEventCity()" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"><option value="">Evento global (sem lojista)</option></select></label>
+                    <label style="display:flex;align-items:center;gap:8px;font-weight:700;"><input name="all_cities" type="checkbox" onchange="syncAdminEventCity()"> Evento da plataforma para todas as cidades</label>
+                    <label style="font-weight:700;">Cidade do evento<input name="city" required maxlength="120" placeholder="Ex.: Riachinho" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
+                    <label style="font-weight:700;">UF<input name="state" required maxlength="2" placeholder="TO" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
                     <label style="font-weight:700;">Nome do evento<input name="title" required maxlength="140" placeholder="Ex.: Feira da cidade" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
                     <label style="font-weight:700;">Categoria<select name="category" required style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"><option value="music">🎵 Música ao vivo</option><option value="party">💃 Festa / Balada</option><option value="fair">🛍️ Feira / Exposição</option><option value="food">🍽️ Gastronomia</option><option value="sports">⚽ Esportes</option><option value="community">🎓 Comunitário</option></select></label>
                     <label style="font-weight:700;">Data<input name="event_date" type="date" required style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
@@ -528,7 +537,7 @@
                     <label style="font-weight:700;grid-column:1/-1;">Descrição<textarea name="description" rows="3" maxlength="2000" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></textarea></label>
                     <label style="font-weight:700;grid-column:1/-1;">Destaque / promoção (opcional)<input name="highlight" maxlength="300" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
                     <label style="display:flex;align-items:center;gap:8px;"><input name="repeat_weekly" type="checkbox"> Repetir toda semana</label>
-                    <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;"><button type="submit" class="btn-primary" style="width:auto;padding:0 20px;">Publicar evento</button><span id="admin-event-feedback" role="status" style="color:#64748b;"></span></div>
+                    <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;"><button type="submit" class="btn-primary" style="width:auto;padding:0 20px;">Publicar na agenda geral</button><span id="admin-event-feedback" role="status" style="color:#64748b;"></span></div>
                 </form>
                 <div id="admin-events-list" style="display:grid;gap:14px;"><p>Carregando eventos...</p></div>
             </div>
@@ -1200,27 +1209,96 @@
                 const events = await response.json();
                 const categories = { music: '🎵 Música ao vivo', party: '💃 Festa / Balada', fair: '🛍️ Feira / Exposição', food: '🍽️ Gastronomia', sports: '⚽ Esportes', community: '🎓 Comunitário' };
                 const statusLabels = { pending: 'Pendente', approved: 'Aprovado', rejected: 'Não aprovado', cancelled: 'Cancelado' };
-                container.innerHTML = events.length ? events.map(item => `
+                const renderEvent = item => `
                     <article style="display:grid;grid-template-columns:${item.image_url ? '140px 1fr' : '1fr'};gap:16px;padding:16px;border:1px solid #e2e8f0;border-radius:14px;">
                         ${item.image_url ? `<img src="${escapeAdminHtml(item.image_url)}" alt="Foto do evento" style="width:140px;height:120px;object-fit:cover;border-radius:10px;">` : ''}
-                        <div><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;"><h3 style="margin:0;">${escapeAdminHtml(item.title)}</h3><strong>${statusLabels[item.status] || item.status}</strong></div>
-                        <p style="margin:6px 0;color:#64748b;">${escapeAdminHtml(item.store_name)} • ${escapeAdminHtml(item.city)} / ${escapeAdminHtml(item.state)}<br>${categories[item.category] || escapeAdminHtml(item.category)} • ${new Date(`${String(item.event_date).slice(0,10)}T00:00:00`).toLocaleDateString('pt-BR')} • ${escapeAdminHtml(String(item.start_time).slice(0,5))}${item.end_time ? `–${escapeAdminHtml(String(item.end_time).slice(0,5))}` : ''} • ${escapeAdminHtml(item.venue)}${item.repeat_weekly ? ' • Toda semana' : ''}</p>
+                        <div><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;"><h3 style="margin:0;">${escapeAdminHtml(item.title)}</h3><div style="display:flex;gap:8px;align-items:center;"><strong>${statusLabels[item.status] || item.status}</strong>${item.catalog_only ? '<span style="padding:4px 8px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:.78rem;font-weight:700;">Só no catálogo da loja</span>' : item.all_cities ? '<span style="padding:4px 8px;border-radius:999px;background:#ede9fe;color:#5b21b6;font-size:.78rem;font-weight:700;">Todas as cidades</span>' : '<span style="padding:4px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:.78rem;font-weight:700;">Agenda da cidade</span>'}</div></div>
+                        <p style="margin:6px 0;color:#64748b;">${escapeAdminHtml(item.all_cities ? 'Evento da plataforma' : item.store_name)} • ${escapeAdminHtml(item.all_cities ? 'Todas as cidades' : `${item.city} / ${item.state}`)}<br>${categories[item.category] || escapeAdminHtml(item.category)} • ${new Date(`${String(item.event_date).slice(0,10)}T00:00:00`).toLocaleDateString('pt-BR')} • ${escapeAdminHtml(String(item.start_time).slice(0,5))}${item.end_time ? `–${escapeAdminHtml(String(item.end_time).slice(0,5))}` : ''} • ${escapeAdminHtml(item.venue)}${item.repeat_weekly ? ' • Toda semana' : ''}</p>
                         <p style="white-space:pre-line;">${escapeAdminHtml(item.description || '')}</p>${item.highlight ? `<p><strong>Destaque:</strong> ${escapeAdminHtml(item.highlight)}</p>` : ''}${item.admission_type === 'paid' ? `<p>Entrada: R$ ${Number(item.admission_price || 0).toFixed(2).replace('.', ',')}</p>` : '<p>Entrada gratuita</p>'}
-                        <div style="display:flex;flex-wrap:wrap;gap:8px;">${item.status === 'pending' ? `<button class="btn-primary" onclick="moderateEvent(${Number(item.id)},'approved')" style="width:auto;padding:0 16px;background:#16a34a;">Aprovar</button><button class="btn-primary" onclick="moderateEvent(${Number(item.id)},'rejected')" style="width:auto;padding:0 16px;background:#dc2626;">Não aprovar</button>` : ''}${item.status === 'approved' ? `<button class="btn-primary" onclick="moderateEvent(${Number(item.id)},'cancelled')" style="width:auto;padding:0 16px;background:#dc2626;">Cancelar publicação</button>` : ''}</div></div>
-                    </article>`).join('') : '<p style="color:#64748b;">Nenhum evento nesta categoria de moderação.</p>';
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;">${item.status === 'pending' ? `<button class="btn-primary" onclick="moderateEvent(${Number(item.id)},'approved')" style="width:auto;padding:0 16px;background:#16a34a;">Aprovar</button><button class="btn-primary" onclick="moderateEvent(${Number(item.id)},'rejected')" style="width:auto;padding:0 16px;background:#dc2626;">Não aprovar</button>` : ''}${item.status === 'approved' ? `<button class="btn-primary" onclick="moderateEvent(${Number(item.id)},'cancelled')" style="width:auto;padding:0 16px;background:#64748b;">Cancelar publicação</button>` : ''}<button type="button" onclick="deleteAdminEvent(${Number(item.id)})" style="width:auto;padding:8px 16px;border:2px solid #b91c1c;border-radius:8px;background:#fff;color:#991b1b;font-weight:700;cursor:pointer;">🗑️ Excluir definitivamente</button></div></div>
+                    </article>`;
+                if (!events.length) {
+                    container.innerHTML = '<p style="color:#64748b;">Nenhum evento nesta categoria de moderação.</p>';
+                    return;
+                }
+                const view = document.getElementById('admin-events-view')?.value || 'city';
+                if (view === 'general') {
+                    container.innerHTML = events.map(renderEvent).join('');
+                    return;
+                }
+                const groups = new Map();
+                events.forEach(item => {
+                    const key = item.all_cities ? '__all_cities__' : `${item.city || 'Cidade não informada'}|${item.state || ''}`;
+                    if (!groups.has(key)) groups.set(key, []);
+                    groups.get(key).push(item);
+                });
+                container.innerHTML = [...groups.entries()].map(([key, items]) => {
+                    const heading = key === '__all_cities__' ? '🌐 Eventos da plataforma — todas as cidades' : `📍 ${items[0].city || 'Cidade não informada'}${items[0].state ? ` / ${items[0].state}` : ''}`;
+                    return `<section style="display:grid;gap:12px;margin-bottom:12px;"><h3 style="margin:0;padding:12px 14px;border-radius:10px;background:#f1f5f9;color:#1e293b;">${escapeAdminHtml(heading)} <span style="font-size:.85rem;color:#64748b;font-weight:500;">(${items.length})</span></h3>${items.map(renderEvent).join('')}</section>`;
+                }).join('');
             } catch (error) {
                 container.innerHTML = `<p role="alert" style="color:#b91c1c;">${escapeAdminHtml(error.message)}</p>`;
             }
+        }
+
+        function setAdminEventsView(view) {
+            const viewInput = document.getElementById('admin-events-view');
+            if (viewInput) viewInput.value = view;
+            const cityTab = document.getElementById('admin-events-by-city-tab');
+            const generalTab = document.getElementById('admin-events-general-tab');
+            if (cityTab && generalTab) {
+                cityTab.style.background = view === 'city' ? '' : '#64748b';
+                generalTab.style.background = view === 'general' ? '' : '#64748b';
+            }
+            loadAdminEvents();
         }
 
         function populateAdminEventStores() {
             const select = document.querySelector('#admin-event-form [name="store_id"]');
             if (!select) return;
             const eligible = allStores.filter(store => !store.is_blocked && store.city && store.state);
-            select.innerHTML = '<option value="">Selecione a loja e cidade</option>' + eligible.map(store =>
+            select.innerHTML = '<option value="">Evento global (sem lojista)</option>' + eligible.map(store =>
                 `<option value="${Number(store.id)}">${escapeAdminHtml(store.name)} — ${escapeAdminHtml(store.city)} / ${escapeAdminHtml(store.state)}</option>`
             ).join('');
-            if (!eligible.length) select.innerHTML = '<option value="">Nenhuma loja ativa com cidade e UF</option>';
+            syncAdminEventCity();
+        }
+
+        function syncAdminEventCity() {
+            const form = document.getElementById('admin-event-form');
+            if (!form) return;
+            const allCities = form.elements.all_cities.checked;
+            const storeSelect = form.elements.store_id;
+            const cityInput = form.elements.city;
+            const stateInput = form.elements.state;
+            if (allCities) {
+                storeSelect.value = '';
+                storeSelect.disabled = true;
+                cityInput.value = '';
+                stateInput.value = '';
+                cityInput.readOnly = true;
+                stateInput.readOnly = true;
+                cityInput.required = false;
+                stateInput.required = false;
+                return;
+            }
+            storeSelect.disabled = false;
+            const selectedStoreId = storeSelect.value;
+            const store = allStores.find(item => String(item.id) === String(selectedStoreId));
+            if (store) {
+                cityInput.value = store.city || '';
+                stateInput.value = store.state || '';
+                cityInput.readOnly = true;
+                stateInput.readOnly = true;
+                cityInput.required = false;
+                stateInput.required = false;
+            } else {
+                cityInput.value = '';
+                stateInput.value = '';
+                cityInput.readOnly = false;
+                stateInput.readOnly = false;
+                cityInput.required = true;
+                stateInput.required = true;
+            }
         }
 
         async function createAdminEvent(event) {
@@ -1230,6 +1308,7 @@
             const button = form.querySelector('button[type="submit"]');
             const payload = Object.fromEntries(new FormData(form).entries());
             payload.repeat_weekly = form.elements.repeat_weekly.checked;
+            payload.all_cities = form.elements.all_cities.checked;
             button.disabled = true;
             feedback.textContent = 'Publicando...';
             try {
@@ -1237,8 +1316,9 @@
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || 'Não foi possível publicar o evento.');
                 form.reset();
-                feedback.textContent = `Evento publicado em ${result.city} / ${result.state}.`;
-                document.getElementById('admin-event-status-filter').value = 'approved';
+                syncAdminEventCity();
+                feedback.textContent = result.all_cities ? 'Evento publicado para todas as cidades.' : `Evento publicado em ${result.city} / ${result.state}.`;
+                document.getElementById('admin-event-status-filter').value = 'all';
                 await loadAdminEvents();
             } catch (error) {
                 feedback.textContent = error.message;
@@ -1257,6 +1337,18 @@
                 return;
             }
             loadAdminEvents();
+        }
+
+        async function deleteAdminEvent(id) {
+            if (!confirm('Excluir este evento permanentemente do sistema? Ele será removido da agenda e não poderá ser recuperado.')) return;
+            try {
+                const response = await fetchAdmin(`api/admin/events/${id}`, { method: 'DELETE' });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Não foi possível excluir o evento.');
+                await loadAdminEvents();
+            } catch (error) {
+                alert(error.message);
+            }
         }
 
         async function addBanner(e) {

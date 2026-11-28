@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel do Vendedor - Mercado Local</title>
+    <title>Painel do Lojista - Mercado Local</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -18,6 +18,7 @@
     <style>
         :root {
             --primary: #2563eb;
+            --primary-dark: #1d4ed8;
             --primary-light: #eff6ff;
             --success: #10b981;
             --danger: #ef4444;
@@ -28,6 +29,7 @@
             --gray-300: #cbd5e1;
             --gray-600: #475569;
             --gray-800: #1e293b;
+            --sidebar-bg: #1e293b;
             --radius-md: 12px;
             --radius-lg: 20px;
             --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
@@ -44,6 +46,30 @@
             width: 100%;
         }
 
+        .seller-sidebar {
+            width: 260px;
+            background: var(--sidebar-bg);
+            color: #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            inset: 0 auto 0 0;
+            z-index: 1200;
+            transition: transform .3s ease;
+        }
+        .seller-sidebar-header { padding: 24px; border-bottom: 1px solid #ffffff1a; }
+        .seller-sidebar-header strong { display: block; font-size: 1.1rem; }
+        .seller-sidebar-header span { display: block; margin-top: 4px; color: #94a3b8; font-size: .82rem; }
+        .seller-nav { display: grid; align-content: start; gap: 4px; padding: 18px 0; flex: 1; overflow-y: auto; }
+        .seller-nav-item { display:flex; align-items:center; gap:12px; padding:12px 24px; color:#94a3b8; text-decoration:none; cursor:pointer; border:0; border-left:4px solid transparent; background:transparent; text-align:left; font:inherit; font-weight:600; }
+        .seller-nav-item:hover, .seller-nav-item.active { color:#fff; background:#ffffff0d; }
+        .seller-nav-item.active { border-left-color:var(--primary); }
+        .seller-sidebar-footer { padding:18px 24px; border-top:1px solid #ffffff1a; }
+        .seller-sidebar-footer a { color:#cbd5e1; text-decoration:none; font-weight:600; }
+        .seller-sidebar-overlay { display:none; position:fixed; inset:0; z-index:1190; background:#0f172a99; }
+        .seller-sidebar-overlay.open { display:block; }
+        .seller-menu-fab { display:none; position:fixed; right:18px; bottom:18px; z-index:1180; width:56px; height:56px; border:3px solid #fff; border-radius:50%; background:var(--primary); color:#fff; font-size:1.4rem; box-shadow:0 8px 24px #1e293b55; }
+
         html {
             overflow-x: hidden;
             width: 100%;
@@ -54,6 +80,8 @@
             flex: 1;
             display: flex;
             flex-direction: column;
+            width: calc(100% - 260px);
+            margin-left: 260px;
         }
 
         header {
@@ -277,6 +305,10 @@
         }
 
         @media (max-width: 640px) {
+            .seller-sidebar { transform: translateX(-100%); box-shadow:20px 0 30px #0003; }
+            .seller-sidebar.open { transform: translateX(0); }
+            .seller-menu-fab { display:flex; align-items:center; justify-content:center; }
+            .app-container { width:100%; margin-left:0; }
             header { padding: 12px 14px; gap: 10px; }
             .header-title { font-size: 1rem; }
             .header-logo { height: 34px; }
@@ -299,6 +331,8 @@
             }
             .product-item button, .product-actions button { max-width: 100%; white-space: normal; }
             .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .floating-support-btn { right: 18px; left: auto; bottom: 84px; width: 48px; height: 48px; }
+            #seller-overview, #seller-product-card, #seller-identity-card, #seller-catalog { scroll-margin-top: 82px; }
         }
 
         @media (max-width: 360px) {
@@ -308,6 +342,38 @@
             .product-actions button { font-size: .65rem; }
             .user-menu { gap: 8px; }
         }
+
+        #seller-main[data-active-tab="overview"] .dashboard-grid,
+        #seller-main[data-active-tab="overview"] #seller-poster-panel,
+        #seller-main[data-active-tab="overview"] #seller-events-panel { display:none !important; }
+        #seller-main[data-active-tab="products"] .stats-row,
+        #seller-main[data-active-tab="products"] #seller-identity-card,
+        #seller-main[data-active-tab="products"] #seller-catalog,
+        #seller-main[data-active-tab="products"] #seller-poster-panel,
+        #seller-main[data-active-tab="products"] #seller-events-panel { display:none !important; }
+        #seller-main[data-active-tab="products"] .dashboard-grid { display:grid !important; grid-template-columns:minmax(0,1fr) !important; }
+        #seller-main[data-active-tab="products"] .dashboard-grid > section { display:none !important; }
+        #seller-main[data-active-tab="identity"] .stats-row,
+        #seller-main[data-active-tab="identity"] #seller-product-card,
+        #seller-main[data-active-tab="identity"] #seller-catalog,
+        #seller-main[data-active-tab="identity"] #seller-poster-panel,
+        #seller-main[data-active-tab="identity"] #seller-events-panel { display:none !important; }
+        #seller-main[data-active-tab="identity"] .dashboard-grid { display:grid !important; grid-template-columns:minmax(0,1fr) !important; }
+        #seller-main[data-active-tab="identity"] .dashboard-grid > section { display:none !important; }
+        #seller-main[data-active-tab="catalog"] .stats-row,
+        #seller-main[data-active-tab="catalog"] #seller-poster-panel,
+        #seller-main[data-active-tab="catalog"] #seller-events-panel { display:none !important; }
+        #seller-main[data-active-tab="catalog"] .dashboard-grid { display:block !important; }
+        #seller-main[data-active-tab="catalog"] .dashboard-grid > aside { display:none !important; }
+        #seller-main[data-active-tab="catalog"] #seller-catalog { display:block !important; }
+        #seller-main[data-active-tab="poster"] .stats-row,
+        #seller-main[data-active-tab="poster"] .dashboard-grid,
+        #seller-main[data-active-tab="poster"] #seller-events-panel { display:none !important; }
+        #seller-main[data-active-tab="poster"] #seller-poster-panel { display:block !important; }
+        #seller-main[data-active-tab="events"] .stats-row,
+        #seller-main[data-active-tab="events"] .dashboard-grid,
+        #seller-main[data-active-tab="events"] #seller-poster-panel { display:none !important; }
+        #seller-main[data-active-tab="events"] #seller-events-panel { display:block !important; }
 
         .product-item {
             background: #fff;
@@ -426,7 +492,8 @@
         .floating-support-btn {
             position: fixed;
             bottom: 24px;
-            left: 24px;
+            right: 24px;
+            left: auto;
             background: var(--success);
             color: #fff;
             width: 56px;
@@ -446,11 +513,28 @@
 </head>
 
 <body>
+    <div id="seller-sidebar-overlay" class="seller-sidebar-overlay" onclick="toggleSellerSidebar()"></div>
+    <aside id="seller-sidebar" class="seller-sidebar">
+        <div class="seller-sidebar-header">
+            <strong>🏪 PAINEL DO LOJISTA</strong>
+            <span id="sidebar-store-name">Mercado Local</span>
+        </div>
+        <nav class="seller-nav" role="tablist" aria-label="Navegação do painel">
+            <button id="seller-tab-overview" class="seller-nav-item active" role="tab" aria-selected="true" aria-controls="seller-main" onclick="showSellerTab('overview', this)">📊 Visão geral</button>
+            <button id="seller-tab-products" class="seller-nav-item" role="tab" aria-selected="false" aria-controls="seller-main" onclick="showSellerTab('products', this)">📦 Produtos</button>
+            <button id="seller-tab-identity" class="seller-nav-item" role="tab" aria-selected="false" aria-controls="seller-main" onclick="showSellerTab('identity', this)">🏪 Identidade da loja</button>
+            <button id="seller-tab-catalog" class="seller-nav-item" role="tab" aria-selected="false" aria-controls="seller-main" onclick="showSellerTab('catalog', this)">🛍️ Meu catálogo</button>
+            <button id="seller-tab-events" class="seller-nav-item" role="tab" aria-selected="false" aria-controls="seller-main" onclick="showSellerTab('events', this)">📅 Eventos da loja</button>
+            <button id="seller-tab-poster" class="seller-nav-item" role="tab" aria-selected="false" aria-controls="seller-main" onclick="showSellerTab('poster', this)">📸 Gerar cartaz</button>
+        </nav>
+        <div class="seller-sidebar-footer"><a href="index.html">⬅ Ir para o site</a></div>
+    </aside>
+    <button class="seller-menu-fab" type="button" onclick="toggleSellerSidebar()" aria-label="Abrir menu">☰</button>
     <div class="app-container">
         <header>
             <div class="header-left">
                 <img src="assets/logo.png" alt="Logo" class="header-logo">
-                <h1 class="header-title">Vendedor Hub</h1>
+                <h1 class="header-title" id="seller-page-title">Visão geral</h1>
             </div>
             <div class="user-menu">
                 <div class="user-info">
@@ -465,8 +549,8 @@
             </div>
         </header>
 
-        <main>
-            <div class="stats-row">
+        <main id="seller-main" role="tabpanel" aria-labelledby="seller-tab-overview" data-active-tab="overview">
+            <div class="stats-row" id="seller-overview">
                 <div class="stat-card">
                     <div class="stat-icon" style="background: var(--primary-light); color: var(--primary);">📦</div>
                     <div class="stat-info">
@@ -488,7 +572,7 @@
                         <span id="stat-whatsapp-clicks" class="stat-value">0</span>
                     </div>
                 </div>
-                <div class="stat-card" style="background: linear-gradient(135deg, #ef4444, #f97316); color: white; cursor: pointer; border: none; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);" onclick="openPosterModal()">
+                <div class="stat-card" style="background: linear-gradient(135deg, #ef4444, #f97316); color: white; cursor: pointer; border: none; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);" onclick="showSellerTab('poster', null)">
                     <div class="stat-icon" style="background: rgba(255,255,255,0.2); color: #fff;">📸</div>
                     <div class="stat-info">
                         <span class="stat-label" style="color: rgba(255,255,255,0.8);">Divulgação</span>
@@ -499,7 +583,7 @@
 <div class="dashboard-grid">
                 <!-- Sidebar Form -->
                 <aside>
-                    <div class="card">
+                    <div class="card" id="seller-product-card">
                         <h3 class="card-title">✨ Gerenciar Produto</h3>
                         <form id="add-product-form">
                             <input type="hidden" id="prod-id">
@@ -571,7 +655,7 @@
                         </form>
                     </div>
 
-                    <div class="card" style="margin-top: 20px;">
+                    <div class="card" id="seller-identity-card" style="margin-top: 20px;">
                         <h3 class="card-title">🏪 Identidade da Loja</h3>
                         <p style="font-size: 0.75rem; color: #64748b; margin-bottom: 16px;">Personalize a logo e o banner do seu cardápio online.</p>
                         
@@ -640,7 +724,7 @@
                 </aside>
 
                 <!-- Product List Section -->
-                <section>
+                <section id="seller-catalog">
                     <div class="section-header" style="flex-direction: column; align-items: start; gap: 16px;">
                         <button onclick="toggleProductList()" id="toggle-list-btn" class="btn-primary" style="background:#f8fafc; color:var(--primary); border:2px solid var(--primary-light); width: auto; padding: 12px 24px;">
                             📦 Ver Meus Produtos Cadastrados
@@ -667,10 +751,37 @@
                     </div>
                 </section>
             </div>
+            <section id="seller-poster-panel" class="card" style="display:none;max-width:680px;margin:0 auto;text-align:center;">
+                <div style="font-size:3rem;margin-bottom:10px;">📸</div>
+                <h2 class="card-title" style="justify-content:center;">Divulgue suas ofertas</h2>
+                <p style="color:var(--gray-600);">Gere um cartaz com os produtos destacados da sua loja e compartilhe com seus clientes.</p>
+                <button type="button" class="btn-primary" style="max-width:280px;margin:12px auto 0;" onclick="openPosterModal()">Abrir gerador de cartaz</button>
+            </section>
+            <section id="seller-events-panel" class="card" style="display:none;">
+                <h2 class="card-title">📅 Eventos da minha loja</h2>
+                <p style="color:var(--gray-600);margin-top:-8px;">Os eventos aparecem diretamente apenas no catálogo/perfil da sua loja; não entram na agenda geral da cidade.</p>
+                <form id="seller-event-form" onsubmit="submitSellerEvent(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:24px;padding:18px;background:#f8fafc;border:1px solid var(--gray-200);border-radius:14px;">
+                    <label class="form-group">Nome do evento<input name="title" class="form-control" required maxlength="140" placeholder="Ex.: Música ao vivo"></label>
+                    <label class="form-group">Categoria<select name="category" class="form-control" required><option value="music">🎵 Música ao vivo</option><option value="party">💃 Festa / Balada</option><option value="fair">🛍️ Feira / Exposição</option><option value="food">🍽️ Gastronomia</option><option value="sports">⚽ Esportes</option><option value="community">🎓 Comunitário</option></select></label>
+                    <label class="form-group">Data<input name="event_date" type="date" class="form-control" required></label>
+                    <label class="form-group">Início<input name="start_time" type="time" class="form-control" required></label>
+                    <label class="form-group">Fim (opcional)<input name="end_time" type="time" class="form-control"></label>
+                    <label class="form-group">Local<input name="venue" class="form-control" required maxlength="160" placeholder="Endereço ou nome do local"></label>
+                    <label class="form-group">Entrada<select name="admission_type" class="form-control" onchange="document.getElementById('seller-event-price-group').style.display=this.value==='paid'?'block':'none'"><option value="free">Gratuita</option><option value="paid">Paga</option></select></label>
+                    <label id="seller-event-price-group" class="form-group" style="display:none;">Valor (R$)<input name="admission_price" type="number" class="form-control" min="0" step="0.01"></label>
+                    <label class="form-group">Imagem (URL opcional)<input name="image_url" type="url" class="form-control" placeholder="https://..."></label>
+                    <label class="form-group" style="grid-column:1/-1;">Descrição<textarea name="description" class="form-control" rows="3" maxlength="2000"></textarea></label>
+                    <label class="form-group" style="grid-column:1/-1;">Destaque (opcional)<input name="highlight" class="form-control" maxlength="300" placeholder="Promoção ou informação importante"></label>
+                    <label style="display:flex;align-items:center;gap:8px;"><input name="repeat_weekly" type="checkbox"> Repetir toda semana</label>
+                    <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><button type="submit" class="btn-primary" style="width:auto;">Cadastrar evento</button><span id="seller-event-form-feedback" role="status" style="color:var(--gray-600);"></span></div>
+                </form>
+                <h3 style="margin:0 0 12px;">Eventos cadastrados pela loja</h3>
+                <div id="seller-events-list" style="display:grid;gap:12px;"><p>Carregando eventos...</p></div>
+            </section>
         </main>
 
         <footer style="text-align: center; padding: 3rem 1rem; color: var(--gray-600); font-size: 0.85rem; border-top: 1px solid var(--gray-100); background: #fff;">
-            &copy; 2026 JbsousaTech Hub Admin - Todos os direitos reservados
+            &copy; 2026 Mercado Local - Painel do Lojista
         </footer>
 
         <!-- Poster Modal -->
@@ -795,6 +906,115 @@
         if (!storeId) window.location.href = 'login.html';
 
         document.getElementById('store-name-display').textContent = storeName || 'Loja Parceira';
+        document.getElementById('sidebar-store-name').textContent = storeName || 'Loja Parceira';
+
+        function toggleSellerSidebar() {
+            document.getElementById('seller-sidebar').classList.toggle('open');
+            document.getElementById('seller-sidebar-overlay').classList.toggle('open');
+        }
+
+        function closeSellerSidebar() {
+            document.getElementById('seller-sidebar').classList.remove('open');
+            document.getElementById('seller-sidebar-overlay').classList.remove('open');
+        }
+
+        function showSellerTab(tabId, button) {
+            const titles = { overview: 'Visão geral', products: 'Produtos', identity: 'Identidade da loja', catalog: 'Meu catálogo', events: 'Eventos da loja', poster: 'Gerar cartaz' };
+            document.getElementById('seller-main').dataset.activeTab = tabId;
+            document.querySelectorAll('.seller-nav-item').forEach(item => {
+                const active = item === button;
+                item.classList.toggle('active', active);
+                item.setAttribute('aria-selected', String(active));
+            });
+            if (!button) {
+                const tabIndex = Object.keys(titles).indexOf(tabId);
+                const matchingButton = document.querySelectorAll('.seller-nav-item')[tabIndex];
+                matchingButton?.classList.add('active');
+                matchingButton?.setAttribute('aria-selected', 'true');
+                button = matchingButton;
+            }
+            if (button?.id) document.getElementById('seller-main').setAttribute('aria-labelledby', button.id);
+            document.getElementById('seller-page-title').textContent = titles[tabId] || titles.overview;
+            closeSellerSidebar();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (tabId === 'events') loadSellerEvents();
+        }
+
+        function escapeSellerEventText(value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+        }
+
+        async function loadSellerEvents() {
+            const list = document.getElementById('seller-events-list');
+            list.innerHTML = '<p>Carregando eventos...</p>';
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/merchant/events?store_id=${encodeURIComponent(storeId)}`);
+                if (!response.ok) throw new Error('Não foi possível carregar os eventos da loja.');
+                const events = await response.json();
+                const statusLabels = { pending: 'Aguardando aprovação', approved: 'Publicado no catálogo da loja', rejected: 'Não aprovado', cancelled: 'Cancelado' };
+                const categoryLabels = { music: 'Música ao vivo', party: 'Festa / Balada', fair: 'Feira / Exposição', food: 'Gastronomia', sports: 'Esportes', community: 'Comunitário' };
+                list.innerHTML = events.length ? events.map(item => {
+                    const date = new Date(`${String(item.event_date).slice(0, 10)}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+                    return `<article style="padding:16px;border:1px solid var(--gray-200);border-radius:12px;background:#fff;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;"><strong>${escapeSellerEventText(item.title)}</strong><span style="padding:5px 9px;border-radius:999px;background:${item.status === 'approved' ? '#dcfce7' : item.status === 'pending' ? '#fef3c7' : '#f1f5f9'};color:#334155;font-size:.82rem;font-weight:700;">${statusLabels[item.status] || item.status}</span></div>
+                        <p style="margin:8px 0;color:var(--gray-600);">${categoryLabels[item.category] || escapeSellerEventText(item.category)} • ${escapeSellerEventText(date)} • ${escapeSellerEventText(String(item.start_time).slice(0,5))}${item.end_time ? `–${escapeSellerEventText(String(item.end_time).slice(0,5))}` : ''}<br>📍 ${escapeSellerEventText(item.venue)}${item.repeat_weekly ? ' • Toda semana' : ''}</p>
+                        ${['pending','approved'].includes(item.status) ? `<button type="button" onclick="cancelSellerEvent(${Number(item.id)})" style="padding:8px 12px;border:0;border-radius:8px;background:#fee2e2;color:#b91c1c;font-weight:700;cursor:pointer;">Cancelar evento</button>` : ''}
+                    </article>`;
+                }).join('') : '<p style="color:var(--gray-600);">Você ainda não cadastrou eventos para sua loja.</p>';
+            } catch (error) {
+                list.innerHTML = `<p role="alert" style="color:#b91c1c;">${escapeSellerEventText(error.message)}</p>`;
+            }
+        }
+
+        async function submitSellerEvent(event) {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const button = form.querySelector('button[type="submit"]');
+            const feedback = document.getElementById('seller-event-form-feedback');
+            const payload = Object.fromEntries(new FormData(form).entries());
+            payload.store_id = storeId;
+            payload.repeat_weekly = form.elements.repeat_weekly.checked;
+            button.disabled = true;
+            feedback.textContent = 'Cadastrando evento...';
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/merchant/events`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Não foi possível cadastrar o evento.');
+                form.reset();
+                document.getElementById('seller-event-price-group').style.display = 'none';
+                feedback.textContent = 'Evento cadastrado e publicado apenas no catálogo da sua loja.';
+                await loadSellerEvents();
+            } catch (error) {
+                feedback.textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function cancelSellerEvent(id) {
+            if (!confirm('Cancelar este evento da sua loja?')) return;
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/merchant/events/${id}/cancel`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ store_id: storeId })
+                });
+                if (!response.ok) throw new Error('Não foi possível cancelar o evento.');
+                await loadSellerEvents();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        const sellerEventDateInput = document.querySelector('#seller-event-form [name="event_date"]');
+        if (sellerEventDateInput) {
+            const now = new Date();
+            sellerEventDateInput.min = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
 
         // --- Utility Functions ---
         function updateFileName(input) {
@@ -1185,6 +1405,7 @@
         }
 
         function triggerEdit(index) {
+            showSellerTab('products', document.getElementById('seller-tab-products'));
             const p = merchantProducts[index];
             document.getElementById('prod-name').value = p.name;
             document.getElementById('prod-price').value = p.price;

@@ -887,37 +887,22 @@
     </section>
 
     <main>
-        <section class="store-details">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;">
-                <div>
-                    <h1 id="store-name-title" style="margin:0 0 8px; font-size:1.75rem; font-weight:700; color: var(--text-main);">Carregando...</h1>
-                    <div id="store-address" class="store-meta"
-                        style="justify-content: flex-start; color: var(--text-muted); font-size: 0.9rem; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;"></div>
-                    <div id="store-location-line" class="store-location-line"></div>
-                    <div id="store-phone-meta" class="store-meta"
-                        style="justify-content: flex-start; color: var(--text-muted); font-size: 0.9rem; display: flex; align-items: center; gap: 6px;"></div>
-                    <button id="store-whatsapp-btn" onclick="contactStoreWhatsApp()" style="display: none; background: #25D366; color: white; padding: 6px 14px; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 0.85rem; margin-top: 10px; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(37, 211, 102, 0.2); width: fit-content; border: none; cursor: pointer;">
-                        💬 Conversar no WhatsApp
-                    </button>
-                </div>
-                <div class="store-badges-container" style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
-                    <div id="store-rating-badge" style="display: none; align-items: center; gap: 6px; background: #fffbeb; color: #b45309; padding: 6px 12px; border-radius: 12px; font-weight: 700; font-size: 0.85rem; border: 1px solid #fef3c7;">
+        <section class="store-info-panel" aria-labelledby="store-info-title">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+                <h1 id="store-name-title" style="margin:0;font-size:1.75rem;font-weight:700;color:var(--text-main);">Carregando...</h1>
+                <div class="store-badges-container" style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+                    <div id="store-rating-badge" style="display:none;align-items:center;gap:6px;background:#fffbeb;color:#b45309;padding:6px 12px;border-radius:12px;font-weight:700;font-size:.85rem;border:1px solid #fef3c7;">
                         <span>⭐</span> <span id="store-rating-val"></span>
                     </div>
                 </div>
             </div>
-        </section>
-
-        <section class="store-info-panel" aria-labelledby="store-info-title">
-            <h2 id="store-info-title" style="margin:0; font-size:1.15rem;">📍 Localização e contato</h2>
             <div id="store-full-address" class="store-location-line">Endereço não informado</div>
-            <div id="store-hours-summary" class="store-location-line"></div>
+            <div id="store-phone-meta" class="store-location-line"></div>
+            <div id="store-hours-copy" class="store-location-line"></div>
+            <button id="store-whatsapp-btn" onclick="contactStoreWhatsApp()" style="display: none; background: #25D366; color: white; padding: 8px 14px; border-radius: 10px; text-decoration: none; font-weight: 700; font-size: 0.85rem; margin-top: 10px; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(37, 211, 102, 0.2); width: fit-content; border: none; cursor: pointer;">
+                💬 Conversar no WhatsApp
+            </button>
             <div class="store-info-actions" id="store-info-actions"></div>
-        </section>
-
-        <section id="store-hours-panel" class="store-hours-panel" style="display:none;">
-            <h2 style="margin:0 0 10px; font-size:1.15rem;">⏰ Horário de funcionamento</h2>
-            <div id="store-hours-copy" class="store-hours-copy"></div>
         </section>
 
         <section id="store-events-panel" class="store-promos-panel" style="display:none;">
@@ -1211,11 +1196,6 @@
                 document.getElementById('store-banner').src = getFullUrl(storeData.banner_url);
             }
 
-            const cityParts = [storeData.neighborhood, storeData.city, storeData.state].filter(Boolean);
-            const cityLine = cityParts.join(', ');
-            const locationLine = document.getElementById('store-location-line');
-            if (locationLine && cityLine) locationLine.textContent = `🏷️ ${cityLine}`;
-
             const addressParts = [storeData.street, storeData.number, storeData.neighborhood, storeData.city, storeData.state].filter(Boolean);
             const fullAddress = addressParts.join(', ');
             const fullAddressEl = document.getElementById('store-full-address');
@@ -1242,12 +1222,6 @@
                     mapLink.textContent = '🗺️ Abrir no Google Maps';
                     infoActions.appendChild(mapLink);
                 }
-                if (storeData.phone) {
-                    const callLink = document.createElement('a');
-                    callLink.href = `tel:${String(storeData.phone).replace(/[^+\d]/g, '')}`;
-                    callLink.textContent = `📞 Ligar ${storeData.phone}`;
-                    infoActions.appendChild(callLink);
-                }
             }
             const quickMap = document.getElementById('quick-map');
             if (quickMap && mapUrl) quickMap.href = mapUrl;
@@ -1264,17 +1238,10 @@
 
             if (storeData.opening_hours) {
                 const hoursText = String(storeData.opening_hours).trim();
-                const hoursPanel = document.getElementById('store-hours-panel');
                 const hoursCopy = document.getElementById('store-hours-copy');
-                if (hoursCopy && hoursPanel && hoursText) {
-                    hoursCopy.textContent = hoursText;
-                    hoursPanel.style.display = 'block';
-                    document.getElementById('store-hours-summary').textContent = '⏰ Horários informados pela loja';
+                if (hoursCopy && hoursText) {
+                    hoursCopy.textContent = `⏰ Horário de funcionamento: ${hoursText}`;
                 }
-            }
-
-            if (storeData.street) {
-                document.getElementById('store-address').textContent = `📍 ${[storeData.street, storeData.number].filter(Boolean).join(', ')}`;
             }
 
             if (storeData.phone) {
@@ -1322,15 +1289,15 @@
         async function fetchStoreEvents() {
             if (!storeData || !storeData.city || !storeData.state) return;
             try {
-                const params = new URLSearchParams({ city: storeData.city, state: storeData.state });
+                const params = new URLSearchParams({ city: storeData.city, state: storeData.state, store_id: String(storeId) });
                 const response = await fetch(`${API_BASE_URL}/api/events?${params.toString()}`);
                 if (!response.ok) return;
-                const events = (await response.json()).filter(event => String(event.store_id) === String(storeId)).slice(0, 4);
+                const events = (await response.json()).slice(0, 4);
                 if (!events.length) return;
                 document.getElementById('store-events-list').innerHTML = events.map(event => {
                     const eventDate = new Date(`${String(event.event_date).slice(0,10)}T00:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' });
-                    const detailLink = `index.html#agenda-event-${encodeURIComponent(event.id)}`;
-                    return `<a class="store-promo-card" href="${detailLink}"><strong>📅 ${escapeStoreText(event.title)}</strong><div>${escapeStoreText(eventDate)} • ${escapeStoreText(String(event.start_time).slice(0,5))}</div>${event.highlight ? `<small>${escapeStoreText(event.highlight)}</small>` : ''}<span style="display:block;margin-top:8px;color:#2563eb;font-weight:700;">Ver detalhes na agenda →</span></a>`;
+                    const entrance = event.admission_type === 'paid' ? `Entrada: R$ ${Number(event.admission_price || 0).toFixed(2).replace('.', ',')}` : 'Entrada gratuita';
+                    return `<article class="store-promo-card"><strong>📅 ${escapeStoreText(event.title)}</strong><div>🗓️ ${escapeStoreText(eventDate)} • ${escapeStoreText(String(event.start_time).slice(0,5))}${event.end_time ? `–${escapeStoreText(String(event.end_time).slice(0,5))}` : ''}</div><div>📍 ${escapeStoreText(event.venue)}</div><div>🎟️ ${escapeStoreText(entrance)}</div>${event.description ? `<p style="margin:8px 0;white-space:pre-line;">${escapeStoreText(event.description)}</p>` : ''}${event.highlight ? `<small>${escapeStoreText(event.highlight)}</small>` : ''}</article>`;
                 }).join('');
                 document.getElementById('store-events-panel').style.display = 'block';
             } catch (error) {
