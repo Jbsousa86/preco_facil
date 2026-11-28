@@ -815,20 +815,136 @@ function downloadAgendaReminder(id) {
 // PWA Logic
 let deferredPrompt;
 const installBtn = document.getElementById('install-btn');
+const cityPushConfigPromise = fetch(`${API_BASE_URL}/api/notifications/vapid-public-key`)
+    .then(response => response.json())
+    .catch(() => ({ enabled: false, publicKey: '' }));
 
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
-    if (installBtn) {
-        installBtn.style.display = 'block';
-        installBtn.onclick = () => {
+});
+
+if (installBtn) {
+    installBtn.onclick = async () => {
+        if (deferredPrompt) {
             deferredPrompt.prompt();
-            deferredPrompt.userChoice.then(() => {
-                deferredPrompt = null;
-                installBtn.style.display = 'none';
-            });
-        };
+            await deferredPrompt.userChoice.catch(() => null);
+            deferredPrompt = null;
+            return;
+        }
+        if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+            alert('O Mercado Local já está instalado neste dispositivo.');
+        } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+            alert('Para instalar no iPhone ou iPad, toque em Compartilhar e depois em “Adicionar à Tela de Início”.');
+        } else {
+            alert('No navegador, abra o menu ⋮ e escolha “Instalar app” ou “Adicionar à tela inicial”.');
+        }
+    };
+}
+
+window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    if (installBtn) installBtn.textContent = '✅ Mercado Local instalado';
+});
+
+function base64UrlToUint8Array(value) {
+    const padded = `${value}${'='.repeat((4 - value.length % 4) % 4)}`;
+    const binary = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+async function saveCityPushSubscription(subscription, location) {
+    const response = await fetch(`${API_BASE_URL}/api/notifications/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: subscription.toJSON(), city: location.city, state: location.state })
+    });
+    if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || 'Não foi possível ativar os alertas.');
     }
+}
+
+async function refreshCityPushSubscription() {
+    const location = getCustomerLocation();
+    if (!location || !('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted') return;
+    try {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        if (subscription) await saveCityPushSubscription(subscription, location);
+        updateCityNotificationButton();
+    } catch (error) {
+        console.warn('Não foi possível atualizar a cidade dos alertas:', error.message);
+    }
+}
+
+async function updateCityNotificationButton() {
+    const button = document.getElementById('city-notifications-btn');
+    if (!button) return;
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        button.hidden = true;
+        return;
+    }
+    const location = getCustomerLocation();
+    try {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        button.textContent = subscription && location ? '🔔 Alertas ativos' : '🔔 Ativar alertas';
+        button.title = subscription && location ? `Notificações de ${location.city}/${location.state} — clique para desativar` : 'Ativar notificações da cidade selecionada pelo CEP';
+    } catch (error) {
+        button.textContent = '🔔 Ativar alertas';
+    }
+}
+
+async function toggleCityNotifications() {
+    const button = document.getElementById('city-notifications-btn');
+    const location = getCustomerLocation();
+    if (!location) {
+        alert('Informe seu CEP antes de ativar os alertas da cidade.');
+        openLocationModal();
+        return;
+    }
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        alert('Este navegador não oferece notificações push.');
+        return;
+    }
+    try {
+        const registration = await navigator.serviceWorker.ready;
+        let subscription = await registration.pushManager.getSubscription();
+        if (subscription) {
+            const response = await fetch(`${API_BASE_URL}/api/notifications/subscribe`, {
+                method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ endpoint: subscription.endpoint })
+            });
+            if (!response.ok) throw new Error('Não foi possível desativar os alertas.');
+            await subscription.unsubscribe();
+            await updateCityNotificationButton();
+            return;
+        }
+        const keyData = await cityPushConfigPromise;
+        if (!keyData.enabled || !keyData.publicKey) {
+            throw new Error('Os alertas ainda não foram configurados no servidor.');
+        }
+        let permission = Notification.permission;
+        if (permission === 'default') permission = await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('Permita notificações no navegador para receber alertas da cidade.');
+
+        subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: base64UrlToUint8Array(keyData.publicKey)
+        });
+        await saveCityPushSubscription(subscription, location);
+        await updateCityNotificationButton();
+        alert(`Alertas de ${location.city}/${location.state} ativados.`);
+    } catch (error) {
+        if (button) button.textContent = '🔔 Ativar alertas';
+        alert(error.message || 'Não foi possível ativar os alertas.');
+    }
+}
+
+window.addEventListener('load', () => {
+    updateCityNotificationButton();
+    refreshCityPushSubscription();
 });
 
 function shareSearchResults() {

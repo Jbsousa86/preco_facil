@@ -1,63 +1,77 @@
-// sw.js - Service Worker for PWA offline support
-const CACHE_NAME = 'preco-facil-v116';
+const CACHE_NAME = 'mercado-local-v117';
 const FILES_TO_CACHE = [
-    '/',
-    '/index.html',
-    '/login.html',
-    '/store_profile.html',
-    '/admin.html',
-    '/assets/style.css',
-    '/assets/app.js',
-    '/manifest.json'
+    '/', '/index.html', '/assets/style.css', '/assets/app.js',
+    '/manifest.json', '/assets/pwa-icon.svg'
 ];
 
-self.addEventListener('install', (evt) => {
-    evt.waitUntil(
-        caches.open(CACHE_NAME).then(async (cache) => {
-            try {
-                // Força o navegador a buscar do servidor, ignorando o cache de disco HTTP
-                const requests = FILES_TO_CACHE.map(url => new Request(url, { cache: 'reload' }));
-                await cache.addAll(requests);
-            } catch (err) {
-                console.warn('Cache error:', err);
-            }
-        })
-    );
-    self.skipWaiting();
+self.addEventListener('install', event => {
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        await Promise.allSettled(FILES_TO_CACHE.map(path => cache.add(path)));
+        await self.skipWaiting();
+    })());
 });
 
-self.addEventListener('activate', (evt) => {
-    evt.waitUntil(
-        caches.keys().then((keyList) => {
-            return Promise.all(
-                keyList.map((key) => {
-                    if (key !== CACHE_NAME) {
-                        return caches.delete(key);
-                    }
-                })
-            );
-        })
-    );
-    self.clients.claim();
+self.addEventListener('activate', event => {
+    event.waitUntil((async () => {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)));
+        await self.clients.claim();
+    })());
 });
 
-// Estratégia Network First: Tenta internet primeiro, se falhar pega o cache
-self.addEventListener('fetch', (evt) => {
-    if (evt.request.method !== 'GET') return;
+self.addEventListener('fetch', event => {
+    const request = event.request;
+    const url = new URL(request.url);
+    if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+    const cacheable = url.pathname === '/' || url.pathname === '/index.html' ||
+        url.pathname.startsWith('/assets/') || url.pathname === '/manifest.json';
+    if (!cacheable) return;
 
-    evt.respondWith(
-        fetch(evt.request).then(response => {
-            // Se a rede funcionar, clona e atualiza o cache
-            if (response && response.status === 200) {
-                const responseClone = response.clone();
-                caches.open(CACHE_NAME).then(cache => {
-                    cache.put(evt.request, responseClone);
-                });
+    event.respondWith((async () => {
+        try {
+            const response = await fetch(request);
+            if (response.ok) {
+                const cache = await caches.open(CACHE_NAME);
+                cache.put(request, response.clone()).catch(() => {});
             }
             return response;
-        }).catch(() => {
-            // Se a rede falhar, tenta o cache
-            return caches.match(evt.request, { ignoreSearch: true });
-        })
-    );
+        } catch (error) {
+            const cached = await caches.match(request, { ignoreSearch: true });
+            if (cached) return cached;
+            if (request.mode === 'navigate') return caches.match('/index.html');
+            throw error;
+        }
+    })());
+});
+
+self.addEventListener('push', event => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; } catch (error) {}
+    const title = payload.title || 'Mercado Local';
+    const options = {
+        body: payload.body || 'Há uma novidade na sua cidade.',
+        icon: '/assets/pwa-icon.svg',
+        badge: '/assets/pwa-icon.svg',
+        tag: payload.tag || 'mercado-local-notification',
+        renotify: Boolean(payload.renotify),
+        data: { url: payload.url || '/' }
+    };
+    event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    const target = new URL(event.notification.data?.url || '/', self.location.origin);
+    if (target.origin !== self.location.origin) return;
+    event.waitUntil((async () => {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of windows) {
+            if (new URL(client.url).origin === target.origin) {
+                await client.navigate(target.href);
+                return client.focus();
+            }
+        }
+        return self.clients.openWindow(target.href);
+    })());
 });

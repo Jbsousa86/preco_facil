@@ -1,20 +1,21 @@
 {
-    "name": "Mercado Local",
-    "short_name": "Local",
-    "start_url": "./index.html",
-    "display": "standalone",
-    "background_color": "#0d1117",
-    "theme_color": "#0d1117",
-    "icons": [
-        {
-            "src": "assets/logo.png",
-            "sizes": "192x192",
-            "type": "image/png"
-        },
-        {
-            "src": "assets/logo.png",
-            "sizes": "512x512",
-            "type": "image/png"
-        }
-    ]
+  "id": "/",
+  "name": "Mercado Local — comércio perto de você",
+  "short_name": "Mercado Local",
+  "description": "Encontre parceiros, ofertas e eventos da cidade identificada pelo seu CEP.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#f8fafc",
+  "theme_color": "#2e7d32",
+  "icons": [
+    {
+      "src": "/assets/pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

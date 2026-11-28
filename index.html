@@ -10,6 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/style.css?v=3.0" />
     <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="assets/pwa-icon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#2e7d32" />
 
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
@@ -32,6 +34,7 @@
         .ac-brand { display: flex; flex-direction: column; color: #2e7d32; font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
         .ac-brand small { display: block; margin-top: 3px; color: #64748b; font-size: .76rem; font-weight: 500; font-style: normal; }
         .ac-header-city { max-width: none; white-space: nowrap; }
+        .ac-notifications-btn { padding: 8px 12px; border: 0; border-radius: 18px; background: #fff7ed; color: #9a3412; font-size: .8rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
         .ac-main-nav { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; margin-left: auto; }
         .ac-main-nav a { color: #333; font-size: .9rem; font-weight: 600; text-decoration: none; }
         .ac-main-nav a:hover { color: #2e7d32; }
@@ -219,8 +222,7 @@
             font-weight: 600;
             cursor: pointer;
             font-size: 0.85rem;
-            display: none;
-            /* Injected by script */
+            display: inline-block;
         }
 
         main {
@@ -502,7 +504,7 @@
             cursor: pointer;
             transition: all 0.2s;
             box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);
-            display: none;
+            display: inline-block;
             margin-left: 8px;
         }
 
@@ -662,6 +664,7 @@
                 }
             } else if (mode === 'agenda') {
                 document.getElementById('nav-agenda')?.classList.add('active');
+                document.getElementById('bnav-agenda')?.classList.add('active');
                 const el = document.getElementById('agenda-section');
                 if (el) {
                     el.style.display = 'block';
@@ -737,7 +740,7 @@
 
 <body>
     <header class="ac-home-header" id="page-top">
-        <a class="ac-brand" href="#inicio" onclick="showView('home')">🌐 MERCADO LOCAL<span id="ac-brand-edition-name">Ananás Conecta </span></a>
+        <a class="ac-brand" href="#inicio" onclick="showView('home')">🌐 MERCADO LOCAL</a><span id="ac-brand-edition-name">Ananás Conecta </span>
         <nav class="ac-main-nav" aria-label="Navegação principal">
             <a href="index.html" id="nav-home" onclick="showView('home')">Início</a>
             <a href="javascript:void(0)" id="nav-agenda" onclick="showView('agenda')">Agenda</a>
@@ -745,6 +748,7 @@
             <a href="javascript:void(0)" id="nav-partners" onclick="showView('partners')">Parceiros</a>
             <a href="perfil_cliente.html" id="nav-profile">Meu Perfil</a>
         </nav>
+        <button id="city-notifications-btn" type="button" class="ac-notifications-btn" onclick="toggleCityNotifications()">🔔 Ativar alertas</button>
         <button type="button" class="ac-location-btn ac-header-city" onclick="openLocationModal()">Mudar Cidade</button>
     </header>
 
@@ -756,6 +760,10 @@
         <a href="javascript:void(0)" id="bnav-partners" onclick="showView('partners')" class="bottom-nav-item">
             <i>🏪</i>
             <span>Parceiros</span>
+        </a>
+        <a href="javascript:void(0)" id="bnav-agenda" onclick="showView('agenda')" class="bottom-nav-item">
+            <i>📅</i>
+            <span>Agenda</span>
         </a>
         <a href="perfil_cliente.html" id="bnav-profile" class="bottom-nav-item">
             <i>👤</i>
@@ -934,7 +942,7 @@
     </div>
 
 
-    <script src="assets/app.js?v=4.8"></script>
+    <script src="assets/app.js?v=4.9"></script>
     <script>
         // Local welcome carousel from the Mercado Local home model.
         document.getElementById('ac-footer-year').textContent = new Date().getFullYear();
@@ -992,7 +1000,7 @@
         })();
 
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('./sw.js')
+            navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
             .then((reg) => console.log('Service Worker Registrado!', reg))
             .catch((err) => console.log('Erro ao registrar Service Worker:', err));
         }

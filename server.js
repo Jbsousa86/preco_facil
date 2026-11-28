@@ -6,6 +6,7 @@ const cors = require('cors');
 const bodyParser = require('body-parser');
 const { Pool } = require('pg');
 const fetch = require('node-fetch');
+const { sendCityPush, isSupportedPushEndpoint } = require('./push_notifications');
 
 const fs = require('fs');
 const crypto = require('crypto');
@@ -234,6 +235,18 @@ async function initializeDatabase() {
             .catch(e => console.error('Erro ao atualizar alcance dos eventos:', e.message));
         await pool.query('ALTER TABLE events ALTER COLUMN store_id DROP NOT NULL; ALTER TABLE events ADD COLUMN IF NOT EXISTS city TEXT; ALTER TABLE events ADD COLUMN IF NOT EXISTS state VARCHAR(2)')
             .catch(e => console.error('Erro ao permitir eventos sem lojista:', e.message));
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS push_subscriptions (
+                id SERIAL PRIMARY KEY,
+                endpoint TEXT UNIQUE NOT NULL,
+                p256dh TEXT NOT NULL,
+                auth TEXT NOT NULL,
+                city TEXT NOT NULL,
+                state VARCHAR(2) NOT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        `).catch(e => console.error('Erro ao criar inscrições de notificações:', e.message));
 
         
         await pool.query(`
@@ -484,6 +497,23 @@ app.post('/api/products', async (req, res) => {
         await client.query(upsertPriceQuery, [store_id, productId, finalPrice, image_url, finalPromoPrice, promoExpires, req.body.is_highlighted || false]);
 
         await client.query('COMMIT');
+        if (finalPromoPrice !== null) {
+            try {
+                const storeLocation = await pool.query('SELECT city, state FROM stores WHERE id = $1', [store_id]);
+                if (storeLocation.rows.length) {
+                    const { city, state } = storeLocation.rows[0];
+                    await sendCityPush(pool, {
+                        city, state,
+                        notification: {
+                            title: `🔥 Promoção relâmpago em ${city}`,
+                            body: `${name}: R$ ${Number(finalPromoPrice).toFixed(2).replace('.', ',')}`,
+                            url: `/store_profile.html?id=${encodeURIComponent(store_id)}`,
+                            tag: `promo-${store_id}-${productId}`
+                        }
+                    });
+                }
+            } catch (pushError) { console.error('Promoção salva, mas não foi possível notificar:', pushError.message); }
+        }
         res.status(201).json({ success: true, message: 'Produto salvo com sucesso!' });
 
     } catch (e) {
@@ -856,11 +886,69 @@ app.delete('/api/leads/:phone', async (req, res) => {
     }
 });
 
+app.get('/api/notifications/vapid-public-key', (req, res) => {
+    const publicKey = process.env.PUSH_VAPID_PUBLIC_KEY || '';
+    res.json({ enabled: Boolean(publicKey && process.env.PUSH_VAPID_PRIVATE_KEY), publicKey });
+});
+
+app.post('/api/notifications/subscribe', async (req, res) => {
+    const { subscription, city, state } = req.body || {};
+    if (!process.env.PUSH_VAPID_PUBLIC_KEY || !process.env.PUSH_VAPID_PRIVATE_KEY) {
+        return res.status(503).json({ error: 'NOTIFICATIONS_NOT_CONFIGURED' });
+    }
+    const endpoint = String(subscription?.endpoint || '').trim();
+    const p256dh = String(subscription?.keys?.p256dh || '').trim();
+    const auth = String(subscription?.keys?.auth || '').trim();
+    if (!isSupportedPushEndpoint(endpoint) || !p256dh || !auth || !String(city || '').trim() || !/^[A-Za-z]{2}$/.test(String(state || ''))) {
+        return res.status(400).json({ error: 'Informe uma inscrição válida e a cidade do CEP.' });
+    }
+    try {
+        await pool.query(
+            `INSERT INTO push_subscriptions (endpoint, p256dh, auth, city, state)
+             VALUES ($1,$2,$3,$4,$5)
+             ON CONFLICT (endpoint) DO UPDATE SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth,
+                 city = EXCLUDED.city, state = EXCLUDED.state, updated_at = CURRENT_TIMESTAMP`,
+            [endpoint, p256dh, auth, String(city).trim(), String(state).trim().toUpperCase()]
+        );
+        res.status(201).json({ success: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/notifications/subscribe', async (req, res) => {
+    const endpoint = String(req.body?.endpoint || '').trim();
+    if (!isSupportedPushEndpoint(endpoint)) return res.status(400).json({ error: 'SUBSCRIPTION_INVALID' });
+    try {
+        await pool.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [endpoint]);
+        res.json({ success: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // --- ADMIN ENDPOINTS ---
 
 // GET /api/admin/stats - Relatórios simples
 // APLICA O MIDDLEWARE: Tudo que começar com /api/admin precisará da chave secreta
 app.use('/api/admin', requireAdminSecret);
+
+app.post('/api/admin/notifications', async (req, res) => {
+    const { title, body, city, state, all_cities } = req.body || {};
+    const allCities = all_cities === true;
+    if (!String(title || '').trim() || !String(body || '').trim() ||
+        (!allCities && (!String(city || '').trim() || !/^[A-Za-z]{2}$/.test(String(state || ''))))) {
+        return res.status(400).json({ error: 'Informe título, mensagem e cidade/UF, ou selecione todas as cidades.' });
+    }
+    try {
+        const result = await sendCityPush(pool, {
+            city, state, allCities,
+            notification: {
+                title: String(title).trim().slice(0, 100),
+                body: String(body).trim().slice(0, 240),
+                url: '/', tag: `admin-${Date.now()}`
+            }
+        });
+        if (!result.configured) return res.status(503).json({ error: 'Notificações push ainda não estão configuradas no servidor.' });
+        res.json({ success: true, sent: result.sent });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 // Rota de login admin para trocar a chave secreta por um token curto
 app.post('/api/admin/login', (req, res) => {
@@ -1246,6 +1334,17 @@ app.post('/api/admin/events', async (req, res) => {
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'approved') RETURNING id, status`,
             [storeId, eventCity, eventState, String(title).trim(), category, String(description || ''), event_date, start_time, end_time || null, String(venue).trim(), admission_type === 'paid' ? 'paid' : 'free', admission_type === 'paid' && admission_price ? admission_price : null, String(highlight || ''), String(image_url || ''), Boolean(repeat_weekly), appliesToAllCities]
         );
+        try {
+            await sendCityPush(pool, {
+                city: eventCity, state: eventState, allCities: appliesToAllCities,
+                notification: {
+                    title: appliesToAllCities ? '📅 Novo evento da plataforma' : `📅 Novo evento em ${eventCity}`,
+                    body: String(title).trim(),
+                    url: `/#agenda-event-${result.rows[0].id}`,
+                    tag: `event-${result.rows[0].id}`
+                }
+            });
+        } catch (pushError) { console.error('Evento publicado, mas não foi possível notificar:', pushError.message); }
         res.status(201).json({ ...result.rows[0], city: eventCity, state: eventState, all_cities: appliesToAllCities });
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
