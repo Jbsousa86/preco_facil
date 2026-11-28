@@ -15,6 +15,14 @@ const resultsContainer = document.getElementById('results');
 let promoInterval; // Global interval for timers
 let offersScrollInterval; // Carousel interval
 
+function withTimeout(promise, message, timeoutMs = 12000) {
+    let timer;
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), timeoutMs); })
+    ]).finally(() => clearTimeout(timer));
+}
+
 function getFullUrl(path) {
     if (!path || path === 'null' || String(path).trim() === '') return '';
     const cleanPath = String(path).trim();
@@ -816,9 +824,13 @@ function downloadAgendaReminder(id) {
 // PWA Logic
 let deferredPrompt;
 const installBtn = document.getElementById('install-btn');
-const cityPushConfigPromise = fetch(`${API_BASE_URL}/api/notifications/vapid-public-key`)
-    .then(response => response.json())
-    .catch(() => ({ enabled: false, publicKey: '' }));
+const cityPushConfigPromise = withTimeout(
+    fetch(`${API_BASE_URL}/api/notifications/vapid-public-key`).then(async response => {
+        if (!response.ok) throw new Error('Não foi possível consultar as configurações dos alertas.');
+        return response.json();
+    }),
+    'O servidor demorou para responder. Tente ativar os alertas novamente.', 10000
+).catch(error => ({ enabled: false, publicKey: '', error: error.message }));
 
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -855,11 +867,11 @@ function base64UrlToUint8Array(value) {
 }
 
 async function saveCityPushSubscription(subscription, location) {
-    const response = await fetch(`${API_BASE_URL}/api/notifications/subscribe`, {
+    const response = await withTimeout(fetch(`${API_BASE_URL}/api/notifications/subscribe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subscription: subscription.toJSON(), city: location.city, state: location.state })
-    });
+    }), 'O servidor não respondeu ao salvar o dispositivo. Tente novamente.', 12000);
     if (!response.ok) {
         const result = await response.json().catch(() => ({}));
         throw new Error(result.error || 'Não foi possível ativar os alertas.');
@@ -870,7 +882,8 @@ async function refreshCityPushSubscription() {
     const location = getCustomerLocation();
     if (!location || !('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted') return;
     try {
-        const registration = await navigator.serviceWorker.ready;
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (!registration) return;
         const subscription = await registration.pushManager.getSubscription();
         if (subscription) await saveCityPushSubscription(subscription, location);
         updateCityNotificationButton();
@@ -888,7 +901,11 @@ async function updateCityNotificationButton() {
     }
     const location = getCustomerLocation();
     try {
-        const registration = await navigator.serviceWorker.ready;
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (!registration) {
+            button.textContent = '🔔 Ativar alertas';
+            return;
+        }
         const subscription = await registration.pushManager.getSubscription();
         button.textContent = subscription && location ? '🔔 Alertas ativos' : '🔔 Ativar alertas';
         button.title = subscription && location ? `Notificações de ${location.city}/${location.state} — clique para desativar` : 'Ativar notificações da cidade selecionada pelo CEP';
@@ -918,23 +935,36 @@ async function toggleCityNotifications() {
     }
     try {
         if (button) button.disabled = true;
-        setCityNotificationStatus('Solicitando permissão do navegador...');
+        setCityNotificationStatus(Notification.permission === 'granted' ? 'Permissão já concedida. Preparando a inscrição...' : 'Solicitando permissão do navegador...');
         let permission = Notification.permission;
         // Request permission directly from the click handler before awaiting the service worker.
-        if (permission === 'default') permission = await Notification.requestPermission();
+        if (permission === 'default') {
+            permission = await withTimeout(Notification.requestPermission(), 'O navegador não respondeu ao pedido de permissão. Confira se o site pode enviar notificações.', 45000);
+        }
         if (permission !== 'granted') throw new Error('Permissão não concedida. Verifique as configurações de notificações do navegador.');
 
+        setCityNotificationStatus('Conferindo configuração dos alertas...');
         const keyData = await cityPushConfigPromise;
+        if (keyData.error) throw new Error(keyData.error);
         if (!keyData.enabled || !keyData.publicKey) {
             throw new Error('Os alertas ainda não foram configurados no servidor.');
         }
-        const registration = await navigator.serviceWorker.ready;
-        let subscription = await registration.pushManager.getSubscription();
+        setCityNotificationStatus('Conectando ao serviço de notificações...');
+        let registration = await withTimeout(navigator.serviceWorker.getRegistration(), 'Não foi possível consultar o registro do app.', 5000);
+        if (!registration) registration = await withTimeout(
+            navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }),
+            'Não foi possível registrar o app neste navegador. Abra o site por HTTPS e tente novamente.'
+        );
+        if (!registration.active) registration = await withTimeout(
+            navigator.serviceWorker.ready,
+            'O app ainda não terminou de carregar. Feche e abra a página e tente novamente.'
+        );
+        let subscription = await withTimeout(registration.pushManager.getSubscription(), 'O navegador demorou para consultar as notificações. Tente novamente.');
         if (subscription) {
-            const response = await fetch(`${API_BASE_URL}/api/notifications/subscribe`, {
+            const response = await withTimeout(fetch(`${API_BASE_URL}/api/notifications/subscribe`, {
                 method: 'DELETE', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ endpoint: subscription.endpoint })
-            });
+            }), 'O servidor não respondeu ao desativar os alertas.', 12000);
             if (!response.ok) throw new Error('Não foi possível desativar os alertas.');
             await subscription.unsubscribe();
             setCityNotificationStatus('Alertas desativados.');
@@ -943,16 +973,16 @@ async function toggleCityNotifications() {
         }
 
         setCityNotificationStatus('Registrando este dispositivo...');
-        subscription = await registration.pushManager.subscribe({
+        subscription = await withTimeout(registration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: base64UrlToUint8Array(keyData.publicKey)
-        });
+        }), 'O navegador não concluiu a inscrição. Confira as permissões e tente novamente.', 20000);
         await saveCityPushSubscription(subscription, location);
         await updateCityNotificationButton();
         setCityNotificationStatus(`Alertas ativos para ${location.city}/${location.state}.`, true);
     } catch (error) {
         setCityNotificationStatus(error.message || 'Não foi possível ativar os alertas.');
-        await updateCityNotificationButton();
+        updateCityNotificationButton();
     } finally {
         if (button) button.disabled = false;
     }
