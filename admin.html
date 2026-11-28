@@ -788,6 +788,36 @@
             </div>
         </div>
 
+        <!-- MODAL: NOTIFICAR CLIENTES DO PARCEIRO -->
+        <div id="partner-push-modal"
+            style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center; padding:20px;">
+            <div style="background:#fff; width:100%; max-width:500px; padding:32px; border-radius:24px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                    <h2 style="margin:0; font-size:1.25rem;">🔔 Notificar abertura / destaque</h2>
+                    <button type="button" onclick="closePartnerPushModal()" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+                </div>
+                <p id="partner-push-target" style="margin:0 0 16px; color:#64748b; font-size:0.9rem;"></p>
+                <form id="partner-push-form" onsubmit="sendPartnerPushNotification(event)">
+                    <input type="hidden" id="partner-push-store-id">
+                    <div style="margin-bottom:14px;">
+                        <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:4px;">Título do aviso</label>
+                        <input type="text" id="partner-push-title" required maxlength="100" style="width:100%; padding:12px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box;">
+                    </div>
+                    <div style="margin-bottom:14px;">
+                        <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:4px;">Mensagem</label>
+                        <textarea id="partner-push-body" required maxlength="240" rows="3" style="width:100%; padding:12px; border:1px solid #e2e8f0; border-radius:8px; box-sizing:border-box; resize:vertical;"></textarea>
+                    </div>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:0.85rem; font-weight:600; margin-bottom:18px;">
+                        <input type="checkbox" id="partner-push-all-cities"> Enviar para todas as cidades
+                    </label>
+                    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                        <button type="submit" id="partner-push-submit" style="flex:1; padding:14px; background:#b45309; color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer;">Enviar notificação</button>
+                    </div>
+                    <div id="partner-push-feedback" role="status" style="margin-top:12px; font-size:0.85rem; color:#475569;"></div>
+                </form>
+            </div>
+        </div>
+
         <!-- MODAL: NOVO LOJISTA (INTERNO) -->
         <div id="new-store-modal"
             style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center; padding:20px;">
@@ -1269,6 +1299,18 @@
             if (allCities) form.elements.cep.value = '';
         }
 
+        function formatAdminPushResult(result) {
+            const destination = result.all_cities ? 'todas as cidades' : `${result.city} / ${result.state}`;
+            if (result.matched === 0) {
+                return `Destino: ${destination}, mas nenhum dispositivo está inscrito nessa cidade.`;
+            }
+            if (result.sent > 0) {
+                return `Aviso encaminhado para ${result.sent} de ${result.matched} dispositivo(s) de ${destination}.${result.failed ? ` ${result.failed} falharam.` : ''}`;
+            }
+            const details = (result.failures || []).slice(0, 2).map(failure => [failure.status, failure.message].filter(Boolean).join(' ')).join(' | ');
+            return `${result.matched} inscrição(ões) encontrada(s) para ${destination}, mas o serviço recusou o envio.${details ? ` Resposta: ${details}` : ''} ${result.removed ? `${result.removed} inscrição(ões) vencida(s) foram removidas.` : ''}`;
+        }
+
         async function sendAdminCityNotification(event) {
             event.preventDefault();
             const form = event.currentTarget;
@@ -1280,15 +1322,7 @@
                 const response = await fetchAdmin('api/admin/notifications', { method: 'POST', body: JSON.stringify(payload) });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || 'Não foi possível enviar o aviso.');
-                const destination = result.all_cities ? 'todas as cidades' : `${result.city} / ${result.state}`;
-                if (result.matched === 0) {
-                    feedback.textContent = `O CEP corresponde a ${destination}, mas nenhum dispositivo está inscrito nessa cidade.`;
-                } else if (result.sent > 0) {
-                    feedback.textContent = `Aviso encaminhado para ${result.sent} de ${result.matched} dispositivo(s) de ${destination}.${result.failed ? ` ${result.failed} falharam.` : ''}`;
-                } else {
-                    const details = (result.failures || []).slice(0, 2).map(failure => [failure.status, failure.message].filter(Boolean).join(' ')).join(' | ');
-                    feedback.textContent = `${result.matched} inscrição(ões) encontrada(s) para ${destination}, mas o serviço recusou o envio.${details ? ` Resposta: ${details}` : ''} ${result.removed ? `${result.removed} inscrição(ões) vencida(s) foram removidas.` : ''}`;
-                }
+                feedback.textContent = formatAdminPushResult(result);
                 form.reset();
                 syncAdminPushCity();
             } catch (error) {
@@ -1776,6 +1810,9 @@
                             </td>
                             <td>
                                 <div class="actions-cell">
+                                    <button onclick="openPartnerPushModal(${s.id})" class="btn-icon" title="Enviar notificação push para este parceiro">
+                                        🔔
+                                    </button>
                                     <button onclick="openEditPartner(${s.id})" class="btn-icon" title="Editar">
                                         ✏️
                                     </button>
@@ -1839,6 +1876,53 @@
                 alert('Erro: ' + data.error);
             }
         });
+
+        function openPartnerPushModal(id) {
+            const store = allStores.find(s => Number(s.id) === Number(id));
+            if (!store) return;
+            document.getElementById('partner-push-store-id').value = store.id;
+            document.getElementById('partner-push-title').value = `🟢 ${store.name} está aberto agora!`;
+            document.getElementById('partner-push-body').value = store.opening_hours
+                ? `Faça seu pedido agora! Atendimento: ${store.opening_hours}`
+                : 'Confira o cardápio e faça seu pedido agora pelo Mercado Local.';
+            document.getElementById('partner-push-all-cities').checked = false;
+            document.getElementById('partner-push-feedback').textContent = '';
+            const hasCity = Boolean(store.city && store.state);
+            document.getElementById('partner-push-target').textContent = hasCity
+                ? `Destino: ${store.city} / ${store.state} • Ao tocar, abre o link do parceiro (transition.html?id=${store.id}).`
+                : 'Atenção: este parceiro está sem cidade/UF cadastradas. Edite o CEP do parceiro ou marque "Enviar para todas as cidades".';
+            document.getElementById('partner-push-modal').style.display = 'flex';
+        }
+
+        function closePartnerPushModal() {
+            document.getElementById('partner-push-modal').style.display = 'none';
+        }
+
+        async function sendPartnerPushNotification(event) {
+            event.preventDefault();
+            const submit = document.getElementById('partner-push-submit');
+            const feedback = document.getElementById('partner-push-feedback');
+            submit.disabled = true;
+            feedback.textContent = 'Enviando notificação...';
+            try {
+                const response = await fetchAdmin('api/admin/notifications', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        store_id: Number(document.getElementById('partner-push-store-id').value),
+                        title: document.getElementById('partner-push-title').value,
+                        body: document.getElementById('partner-push-body').value,
+                        all_cities: document.getElementById('partner-push-all-cities').checked
+                    })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Não foi possível enviar a notificação.');
+                feedback.textContent = formatAdminPushResult(result);
+            } catch (error) {
+                feedback.textContent = error.message;
+            } finally {
+                submit.disabled = false;
+            }
+        }
 
         function openEditPartner(id) {
             const store = allStores.find(s => s.id === id);

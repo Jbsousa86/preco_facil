@@ -938,33 +938,65 @@ app.delete('/api/notifications/subscribe', async (req, res) => {
 app.use('/api/admin', requireAdminSecret);
 
 app.post('/api/admin/notifications', async (req, res) => {
-    const { title, body, cep, all_cities } = req.body || {};
+    const { title, body, cep, all_cities, store_id } = req.body || {};
     const allCities = all_cities === true;
-    if (!String(title || '').trim() || !String(body || '').trim() ||
-        (!allCities && !/^\d{8}$/.test(String(cep || '').replace(/\D/g, '')))) {
-        return res.status(400).json({ error: 'Informe título, mensagem e um CEP válido, ou selecione todas as cidades.' });
+    const cleanTitle = String(title || '').trim();
+    const cleanBody = String(body || '').trim();
+    const hasStoreId = store_id !== undefined && store_id !== null && String(store_id).trim() !== '';
+    const parsedStoreId = hasStoreId ? Number(store_id) : null;
+    if (hasStoreId && (!Number.isInteger(parsedStoreId) || parsedStoreId <= 0)) {
+        return res.status(400).json({ error: 'Loja inválida.' });
+    }
+    const cleanCep = String(cep || '').replace(/\D/g, '');
+    if (!cleanTitle || !cleanBody || (!allCities && !hasStoreId && !/^\d{8}$/.test(cleanCep))) {
+        return res.status(400).json({ error: 'Informe título, mensagem e um CEP válido, ou selecione uma loja ou todas as cidades.' });
     }
     try {
         let city = null;
         let state = null;
-        if (!allCities) {
-            const cepResponse = await fetch(`https://viacep.com.br/ws/${String(cep).replace(/\D/g, '')}/json/`, { timeout: 8000 });
+        let targetUrl = '/';
+        let tag = `admin-${Date.now()}`;
+
+        if (parsedStoreId) {
+            const storeResult = await pool.query(
+                'SELECT id, name, city, state, external_url, is_blocked FROM stores WHERE id = $1',
+                [parsedStoreId]
+            );
+            if (!storeResult.rows.length) return res.status(404).json({ error: 'Loja não encontrada.' });
+            const store = storeResult.rows[0];
+            if (store.is_blocked) return res.status(400).json({ error: 'Esta loja está bloqueada.' });
+            const hasExternal = Boolean(store.external_url && String(store.external_url).trim());
+            targetUrl = hasExternal ? `/transition.html?id=${store.id}` : `/store_profile.html?id=${store.id}`;
+            tag = `partner-${store.id}-${Date.now()}`;
+            if (!allCities && !/^\d{8}$/.test(cleanCep)) {
+                if (!store.city || !store.state) {
+                    return res.status(400).json({ error: 'Cadastre cidade e UF (CEP) nesta loja antes de enviar o aviso local.' });
+                }
+                city = String(store.city).trim();
+                state = String(store.state).trim().toUpperCase();
+            }
+        }
+
+        if (!allCities && !city && /^\d{8}$/.test(cleanCep)) {
+            const cepResponse = await fetch(`https://viacep.com.br/ws/${cleanCep}/json/`, { timeout: 8000 });
             if (!cepResponse.ok) return res.status(502).json({ error: 'Não foi possível consultar o CEP agora. Tente novamente.' });
             const cepData = await cepResponse.json();
             if (cepData.erro || !cepData.localidade || !cepData.uf) return res.status(400).json({ error: 'CEP não encontrado. Confira o número informado.' });
             city = cepData.localidade;
             state = cepData.uf;
         }
+
         const result = await sendCityPush(pool, {
             city, state, allCities,
             notification: {
-                title: String(title).trim().slice(0, 100),
-                body: String(body).trim().slice(0, 240),
-                url: '/', tag: `admin-${Date.now()}`
+                title: cleanTitle.slice(0, 100),
+                body: cleanBody.slice(0, 240),
+                url: targetUrl,
+                tag
             }
         });
         if (!result.configured) return res.status(503).json({ error: 'Notificações push ainda não estão configuradas no servidor.' });
-        res.json({ success: true, all_cities: allCities, city, state, ...result });
+        res.json({ success: true, all_cities: allCities, city, state, url: targetUrl, ...result });
     } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
