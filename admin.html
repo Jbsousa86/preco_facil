@@ -1286,7 +1286,8 @@
                 } else if (result.sent > 0) {
                     feedback.textContent = `Aviso encaminhado para ${result.sent} de ${result.matched} dispositivo(s) de ${destination}.${result.failed ? ` ${result.failed} falharam.` : ''}`;
                 } else {
-                    feedback.textContent = `${result.matched} inscrição(ões) encontrada(s) para ${destination}, mas o serviço recusou o envio. ${result.removed ? `${result.removed} inscrição(ões) vencida(s) foram removidas.` : 'Verifique as chaves push e a inscrição do celular.'}`;
+                    const details = (result.failures || []).slice(0, 2).map(failure => [failure.status, failure.message].filter(Boolean).join(' ')).join(' | ');
+                    feedback.textContent = `${result.matched} inscrição(ões) encontrada(s) para ${destination}, mas o serviço recusou o envio.${details ? ` Resposta: ${details}` : ''} ${result.removed ? `${result.removed} inscrição(ões) vencida(s) foram removidas.` : ''}`;
                 }
                 form.reset();
                 syncAdminPushCity();

@@ -30,6 +30,12 @@ function getVapidPrivateKey() {
     if (privateBytes.length !== 32 || publicBytes.length !== 65 || publicBytes[0] !== 4) {
         throw new Error('Configure PUSH_VAPID_PUBLIC_KEY e PUSH_VAPID_PRIVATE_KEY para ativar notificações push.');
     }
+    const ecdh = crypto.createECDH('prime256v1');
+    ecdh.setPrivateKey(privateBytes);
+    const derivedPublicKey = ecdh.getPublicKey();
+    if (!crypto.timingSafeEqual(derivedPublicKey, publicBytes)) {
+        throw new Error('As chaves públicas e privadas VAPID configuradas no servidor não correspondem.');
+    }
     return crypto.createPrivateKey({
         key: {
             kty: 'EC', crv: 'P-256',
@@ -114,6 +120,7 @@ async function sendCityPush(pool, { city, state, allCities = false, notification
     let sent = 0;
     let failed = 0;
     let removed = 0;
+    const failures = [];
     await Promise.all(subscriptions.rows.map(async subscription => {
         try {
             const response = await sendWebPush(subscription, notification);
@@ -126,13 +133,15 @@ async function sendCityPush(pool, { city, state, allCities = false, notification
                 failed++;
                 const detail = await response.text().catch(() => '');
                 console.warn('Push provider rejected notification:', response.status, detail.slice(0, 300));
+                failures.push({ status: response.status, message: detail.slice(0, 240) || response.statusText || 'Provedor recusou a solicitação.' });
             }
         } catch (error) {
             failed++;
             console.warn('Could not send push notification:', error.message);
+            failures.push({ message: error.message });
         }
     }));
-    return { matched: subscriptions.rows.length, sent, failed, removed, configured: true };
+    return { matched: subscriptions.rows.length, sent, failed, removed, failures: failures.slice(0, 5), configured: true };
 }
 
 module.exports = { sendCityPush, isSupportedPushEndpoint };
