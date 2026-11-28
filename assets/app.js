@@ -48,6 +48,7 @@ function getCustomerLocationQuery() {
 }
 
 function openLocationModal() {
+    if (typeof closeMobileHeaderMenu === 'function') closeMobileHeaderMenu();
     document.getElementById('location-modal').style.display = 'flex';
     try {
         const loc = JSON.parse(localStorage.getItem('customer_location'));
@@ -896,19 +897,37 @@ async function updateCityNotificationButton() {
     }
 }
 
+function setCityNotificationStatus(message, success = false) {
+    const status = document.getElementById('city-notifications-status');
+    if (!status) return;
+    status.textContent = message;
+    status.style.color = success ? '#166534' : '#b45309';
+}
+
 async function toggleCityNotifications() {
     const button = document.getElementById('city-notifications-btn');
     const location = getCustomerLocation();
     if (!location) {
-        alert('Informe seu CEP antes de ativar os alertas da cidade.');
+        setCityNotificationStatus('Informe seu CEP para escolher a cidade dos alertas.');
         openLocationModal();
         return;
     }
     if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-        alert('Este navegador não oferece notificações push.');
+        setCityNotificationStatus('Este navegador/dispositivo não oferece notificações push.');
         return;
     }
     try {
+        if (button) button.disabled = true;
+        setCityNotificationStatus('Solicitando permissão do navegador...');
+        let permission = Notification.permission;
+        // Request permission directly from the click handler before awaiting the service worker.
+        if (permission === 'default') permission = await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('Permissão não concedida. Verifique as configurações de notificações do navegador.');
+
+        const keyData = await cityPushConfigPromise;
+        if (!keyData.enabled || !keyData.publicKey) {
+            throw new Error('Os alertas ainda não foram configurados no servidor.');
+        }
         const registration = await navigator.serviceWorker.ready;
         let subscription = await registration.pushManager.getSubscription();
         if (subscription) {
@@ -918,27 +937,24 @@ async function toggleCityNotifications() {
             });
             if (!response.ok) throw new Error('Não foi possível desativar os alertas.');
             await subscription.unsubscribe();
+            setCityNotificationStatus('Alertas desativados.');
             await updateCityNotificationButton();
             return;
         }
-        const keyData = await cityPushConfigPromise;
-        if (!keyData.enabled || !keyData.publicKey) {
-            throw new Error('Os alertas ainda não foram configurados no servidor.');
-        }
-        let permission = Notification.permission;
-        if (permission === 'default') permission = await Notification.requestPermission();
-        if (permission !== 'granted') throw new Error('Permita notificações no navegador para receber alertas da cidade.');
 
+        setCityNotificationStatus('Registrando este dispositivo...');
         subscription = await registration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: base64UrlToUint8Array(keyData.publicKey)
         });
         await saveCityPushSubscription(subscription, location);
         await updateCityNotificationButton();
-        alert(`Alertas de ${location.city}/${location.state} ativados.`);
+        setCityNotificationStatus(`Alertas ativos para ${location.city}/${location.state}.`, true);
     } catch (error) {
-        if (button) button.textContent = '🔔 Ativar alertas';
-        alert(error.message || 'Não foi possível ativar os alertas.');
+        setCityNotificationStatus(error.message || 'Não foi possível ativar os alertas.');
+        await updateCityNotificationButton();
+    } finally {
+        if (button) button.disabled = false;
     }
 }
 

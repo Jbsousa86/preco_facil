@@ -29,12 +29,17 @@
     <style>
         /* Mercado Local home layout: styles are namespaced to avoid changing shared app components. */
         .ac-home-header { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 5%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.1); }
+        .ac-brand-lockup { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+        .ac-mobile-menu-toggle { display: none; padding: 9px 13px; border: 1px solid #dbe3ec; border-radius: 10px; background: #fff; color: #1e293b; font: inherit; font-weight: 700; cursor: pointer; }
+        .ac-header-actions { display: contents; }
+        .ac-header-tools { display: contents; }
         .ac-location-btn { display: flex; align-items: center; gap: 5px; max-width: 132px; padding: 8px 10px; border: 0; border-radius: 18px; background: #f1f5f9; color: var(--primary); font-size: .8rem; font-weight: 700; cursor: pointer; }
         .ac-location-btn #location-btn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .ac-brand { display: flex; flex-direction: column; color: #2e7d32; font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
         .ac-brand small { display: block; margin-top: 3px; color: #64748b; font-size: .76rem; font-weight: 500; font-style: normal; }
         .ac-header-city { max-width: none; white-space: nowrap; }
         .ac-notifications-btn { padding: 8px 12px; border: 0; border-radius: 18px; background: #fff7ed; color: #9a3412; font-size: .8rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .ac-notifications-status { max-width: 260px; color: #64748b; font-size: .78rem; }
         .ac-main-nav { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; margin-left: auto; }
         .ac-main-nav a { color: #333; font-size: .9rem; font-weight: 600; text-decoration: none; }
         .ac-main-nav a:hover { color: #2e7d32; }
@@ -127,9 +132,15 @@
             .ac-footer-inner > section:first-child { grid-column: 1 / -1; }
         }
         @media (max-width: 760px) {
-            .ac-home-header { flex-direction: column; gap: 10px; text-align: center; }
-            .ac-header-city { align-self: flex-end; }
-            .ac-main-nav { width: 100%; justify-content: center; gap: 6px 12px; margin-left: 0; }
+            .ac-home-header { flex-direction: row; flex-wrap: wrap; gap: 10px; text-align: left; padding: 10px 4%; }
+            .ac-brand-lockup { flex-direction: column; align-items: flex-start; gap: 2px; }
+            .ac-mobile-menu-toggle { display: inline-flex; align-items: center; gap: 7px; }
+            .ac-header-actions { display: none; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 14px; padding: 14px 4px 6px; border-top: 1px solid #e2e8f0; }
+            .ac-header-actions.is-open { display: flex; }
+            .ac-header-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+            .ac-main-nav { width: 100%; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; margin: 0; }
+            .ac-main-nav a { padding: 11px 8px; border-bottom: 1px solid #f1f5f9; }
+            .ac-header-city { align-self: auto; }
             .ac-shortcuts { grid-template-columns: 1fr; }
             .ac-featured-partners { grid-template-columns: 1fr; }
             .ac-hero-slide { min-height: 275px; padding: 30px 7% 68px; }
@@ -588,12 +599,31 @@
         }
     </style>
     <script>
+        function closeMobileHeaderMenu() {
+            const panel = document.getElementById('ac-header-actions');
+            const toggle = document.getElementById('ac-mobile-menu-toggle');
+            if (!panel || !toggle) return;
+            panel.classList.remove('is-open');
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.innerHTML = '☰ <span>Menu</span>';
+        }
+
+        function toggleMobileHeaderMenu() {
+            const panel = document.getElementById('ac-header-actions');
+            const toggle = document.getElementById('ac-mobile-menu-toggle');
+            if (!panel || !toggle) return;
+            const isOpen = panel.classList.toggle('is-open');
+            toggle.setAttribute('aria-expanded', String(isOpen));
+            toggle.innerHTML = isOpen ? '✕ <span>Fechar</span>' : '☰ <span>Menu</span>';
+        }
+
         function toggleMobileMenu() {
             const nav = document.getElementById('mobile-nav');
             nav.style.display = nav.style.display === 'flex' ? 'none' : 'flex';
         }
 
         function showView(mode) {
+            closeMobileHeaderMenu();
             const ids = ['ac-model-carousel', 'ac-model-shortcuts', 'comer', 'farmacias', 'ondeir', 'agenda-section', 'sobre', 'featured-partners-section', 'all-merchants-section', 'offers-section', 'results', 'initial-state', 'merchant-portal-section', 'cheapest-prices-section'];
             const classes = ['.search-card', '.hero-section'];
 
@@ -740,16 +770,22 @@
 
 <body>
     <header class="ac-home-header" id="page-top">
-        <a class="ac-brand" href="#inicio" onclick="showView('home')">🌐 MERCADO LOCAL</a><span id="ac-brand-edition-name">Ananás Conecta </span>
-        <nav class="ac-main-nav" aria-label="Navegação principal">
-            <a href="index.html" id="nav-home" onclick="showView('home')">Início</a>
-            <a href="javascript:void(0)" id="nav-agenda" onclick="showView('agenda')">Agenda</a>
-            <a href="javascript:void(0)" id="nav-about" onclick="showView('about')">Sobre</a>
-            <a href="javascript:void(0)" id="nav-partners" onclick="showView('partners')">Parceiros</a>
-            <a href="perfil_cliente.html" id="nav-profile">Meu Perfil</a>
-        </nav>
-        <button id="city-notifications-btn" type="button" class="ac-notifications-btn" onclick="toggleCityNotifications()">🔔 Ativar alertas</button>
-        <button type="button" class="ac-location-btn ac-header-city" onclick="openLocationModal()">Mudar Cidade</button>
+        <div class="ac-brand-lockup"><a class="ac-brand" href="#inicio" onclick="showView('home')">🌐 MERCADO LOCAL</a><span id="ac-brand-edition-name">Ananás Conecta </span></div>
+        <button id="ac-mobile-menu-toggle" class="ac-mobile-menu-toggle" type="button" aria-controls="ac-header-actions" aria-expanded="false" onclick="toggleMobileHeaderMenu()">☰ <span>Menu</span></button>
+        <div id="ac-header-actions" class="ac-header-actions">
+            <nav class="ac-main-nav" aria-label="Navegação principal">
+                <a href="index.html" id="nav-home" onclick="showView('home')">Início</a>
+                <a href="javascript:void(0)" id="nav-agenda" onclick="showView('agenda')">Agenda</a>
+                <a href="javascript:void(0)" id="nav-about" onclick="showView('about')">Sobre</a>
+                <a href="javascript:void(0)" id="nav-partners" onclick="showView('partners')">Parceiros</a>
+                <a href="perfil_cliente.html" id="nav-profile">Meu Perfil</a>
+            </nav>
+            <div class="ac-header-tools">
+                <button id="city-notifications-btn" type="button" class="ac-notifications-btn" onclick="toggleCityNotifications()">🔔 Ativar alertas</button>
+                <span id="city-notifications-status" class="ac-notifications-status" role="status" aria-live="polite"></span>
+                <button type="button" class="ac-location-btn ac-header-city" onclick="openLocationModal()">Mudar Cidade</button>
+            </div>
+        </div>
     </header>
 
     <nav class="bottom-nav">
