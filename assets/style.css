@@ -362,6 +362,17 @@ main {
   .product-card img { height: 110px; }
 }
 
+@media (max-width: 600px) {
+  .products-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .product-card { min-width: 0; padding: 0.5rem; }
+  .product-card img { height: 82px; }
+  .product-card h3, .product-card h4 { font-size: 0.82rem; overflow-wrap: anywhere; }
+  .product-card button { padding: 7px 4px; font-size: 0.75rem; }
+}
+
 /* Install App Button */
 .install-button {
     background: linear-gradient(135deg, #10b981, #059669);

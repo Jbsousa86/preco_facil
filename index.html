@@ -25,6 +25,140 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <style>
+        /* Mercado Local home layout: styles are namespaced to avoid changing shared app components. */
+        .ac-home-header { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 5%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.1); }
+        .ac-location-btn { display: flex; align-items: center; gap: 5px; max-width: 132px; padding: 8px 10px; border: 0; border-radius: 18px; background: #f1f5f9; color: var(--primary); font-size: .8rem; font-weight: 700; cursor: pointer; }
+        .ac-location-btn #location-btn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ac-brand { display: flex; flex-direction: column; color: #2e7d32; font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
+        .ac-brand small { display: block; margin-top: 3px; color: #64748b; font-size: .76rem; font-weight: 500; font-style: normal; }
+        .ac-header-city { max-width: none; white-space: nowrap; }
+        .ac-main-nav { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; margin-left: auto; }
+        .ac-main-nav a { color: #333; font-size: .9rem; font-weight: 600; text-decoration: none; }
+        .ac-main-nav a:hover { color: #2e7d32; }
+        .ac-main-nav a.active { color: #2e7d32; }
+        .ac-featured-partners { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin: 22px 0; }
+        .ac-featured-card { display: flex; min-height: 190px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 22px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; box-shadow: var(--shadow); color: #1e293b; text-align: center; text-decoration: none; }
+        .ac-featured-card:hover { border-color: #2e7d32; transform: translateY(-3px); }
+        .ac-featured-card img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; }
+        .ac-featured-icon { display: grid; width: 76px; height: 76px; place-items: center; border-radius: 50%; background: #e8f5e9; font-size: 2rem; }
+        .ac-featured-card strong { font-size: 1.05rem; }
+        .ac-featured-card span { color: #2e7d32; font-size: .9rem; font-weight: 700; }
+        .ac-catalog-link { display: inline-block; margin: 8px 0 18px; padding: 11px 18px; border-radius: 8px; background: #2e7d32; color: #fff; font-weight: 700; text-decoration: none; }
+        .ac-catalog-link:hover { background: #256b29; }
+        .ac-hero { position: relative; min-height: 280px; overflow: hidden; }
+        .ac-hero-slide { display: none; min-height: 280px; padding: 38px 8% 64px; border-left: 6px solid; flex-direction: column; justify-content: center; }
+        .ac-hero-slide.is-active { display: flex; animation: acHeroFade .35s ease; }
+        .ac-hero-slide h2 { margin: 0 0 12px; font-size: clamp(1.4rem,3vw,1.9rem); }
+        .ac-hero-slide p { max-width: 760px; margin: 0; font-size: 1.05rem; }
+        .ac-hero-slide .ac-hero-seed-body { white-space: pre-line; }
+        .ac-hero-1 { background: #ffebee; border-color: #c62828; } .ac-hero-2 { background: #fff3e0; border-color: #e65100; }
+        .ac-hero-3 { background: #e8f5e9; border-color: #2e7d32; } .ac-hero-4 { background: #e3f2fd; border-color: #1565c0; }
+        .ac-hero-slide .ac-hero-attribution { margin-top: 12px; color: #475569; font-size: .88rem; font-style: italic; }
+        .ac-hero-slide[data-slide-key="pharmacy"], .ac-hero-slide[data-slide-key="events"], .ac-hero-slide.ac-hero-1, .ac-hero-slide.ac-hero-3 { cursor: pointer; }
+        .ac-hero-4 .ac-hero-attribution { margin-top: 12px; }
+        .ac-hero-banner-slide { position: relative; overflow: hidden; border-color: #2e7d32; background: #1f2937; color: #fff; }
+        .ac-hero-banner-slide > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .ac-hero-banner-content { position: relative; z-index: 1; padding: 18px; border-radius: 12px; background: #0008; }
+        .ac-hero-banner-content h2 { color: #fff; }
+        .ac-hero-banner-content a { color: #fff; font-weight: 700; text-decoration: underline; }
+        @keyframes acHeroFade { from { opacity: .45; } to { opacity: 1; } }
+        .ac-hero-controls { position: absolute; right: 18px; bottom: 16px; display: flex; gap: 8px; }
+        .ac-hero-controls button { padding: 8px 12px; border: 0; border-radius: 5px; background: #333b; color: white; cursor: pointer; }
+        .ac-hero-dots { position: absolute; bottom: 25px; left: 50%; display: flex; gap: 8px; transform: translateX(-50%); }
+        .ac-hero-dot { width: 11px; height: 11px; padding: 0; border: 0; border-radius: 50%; background: #bbb; cursor: pointer; }
+        .ac-hero-dot[aria-current="true"] { background: #2e7d32; }
+        .ac-shortcuts { display: grid; grid-template-columns: repeat(3,1fr); gap: 18px; margin: 12px 0 30px; }
+        .ac-shortcut { display: block; padding: 22px 16px; border-radius: 12px; background: #fff; box-shadow: var(--shadow); color: inherit; text-align: center; text-decoration: none; }
+        .ac-shortcut:hover { transform: translateY(-3px); }
+        .ac-shortcut:focus-visible { outline: 3px solid #2e7d32; outline-offset: 3px; }
+        .ac-shortcut span { font-size: 1.8rem; }
+        .ac-shortcut h3 { margin: 5px 0; color: #2e7d32; }
+        .ac-shortcut p { margin: 0; color: #64748b; font-size: .9rem; }
+        .ac-agenda { margin: 24px 0; padding: 24px; border-radius: 16px; background: #fff; box-shadow: var(--shadow); }
+        .ac-agenda-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+        .ac-agenda-filters button, .ac-agenda-filters select, .ac-agenda-search { padding: 10px 13px; border: 1px solid #dbe3ec; border-radius: 10px; background: #fff; color: #334155; font: inherit; }
+        .ac-agenda-filters button { cursor: pointer; font-weight: 700; }
+        .ac-agenda-filters button.active { border-color: #2e7d32; background: #e8f5e9; color: #2e7d32; }
+        .ac-agenda-list { display: grid; gap: 14px; }
+        .ac-event-card { display: grid; gap: 14px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 14px; }
+        .ac-event-card img { width: 100%; max-height: 230px; border-radius: 10px; object-fit: cover; }
+        .ac-event-meta { color: #64748b; line-height: 1.7; }
+        .ac-event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+        .ac-event-actions button, .ac-event-actions a { padding: 9px 12px; border: 0; border-radius: 9px; background: #eff6ff; color: #1d4ed8; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+        .ac-event-detail-modal { position: fixed; inset: 0; z-index: 9500; display: none; align-items: center; justify-content: center; padding: 18px; background: #0f172a99; }
+        .ac-event-detail-card { width: min(650px,100%); max-height: 90vh; overflow: auto; padding: 24px; border-radius: 18px; background: #fff; }
+        .ac-event-detail-card img { width: 100%; max-height: 300px; margin-bottom: 12px; border-radius: 12px; object-fit: cover; }
+        .ac-category { margin: 28px 0; padding: 22px; border-radius: 16px; background: #fff; box-shadow: var(--shadow); scroll-margin-top: 105px; }
+        .ac-category h2 { margin: 0 0 8px; color: #2e7d32; font-size: 1.4rem; }
+        .ac-category p { margin: 0; color: #64748b; }
+        .ac-purpose { margin: 38px -5.6% 28px; padding: 38px 7%; background: linear-gradient(135deg,#1565c0,#1976d2); color: #fff; text-align: center; }
+        .ac-purpose h2 { margin: 0 0 8px; }
+        .ac-purpose p { max-width: 750px; margin: auto; line-height: 1.8; }
+        .ac-purpose .ac-purpose-quote { margin-bottom: 16px; font-style: italic; }
+        .ac-purpose .ac-purpose-credit { margin-top: 18px; font-weight: 700; }
+        @media (min-width: 761px) {
+            main#inicio { padding-top: 0; }
+            .ac-hero { width: 100vw; margin-left: calc(50% - 50vw); }
+        }
+        .ac-category-link { display: inline-block; margin-top: 12px; color: #2e7d32; font-weight: 700; }
+        .ac-search { border-color: #dcebdc; }
+        .ac-search .search-btn { background: #2e7d32; }
+        .ac-search .search-btn:hover { filter: brightness(.93); }
+        .ac-search .search-input:focus { border-color: #2e7d32; box-shadow: 0 0 0 4px #2e7d321a; }
+        .ac-search-title { margin: 0 0 14px; color: #2e7d32; font-size: 1.25rem; }
+        .ac-footer { margin-top: 40px; padding: 28px 5% 18px; background: #1a1a1a; color: #fff; text-align: left; }
+        .ac-footer-inner { display: grid; grid-template-columns: 1.1fr 1.1fr 1fr; align-items: start; gap: 24px; width: min(1200px,100%); margin: auto; }
+        .ac-footer-inner > section { min-width: 0; }
+        .ac-footer-brand { margin: 0 0 8px; color: #fff; font-size: 1.2rem; }
+        .ac-footer p { margin: 6px 0; color: #aaa; }
+        .ac-footer h3 { margin: 0 0 10px; color: #f9a825; font-size: 1rem; }
+        .ac-footer-links { display: grid; grid-template-columns: 1fr; align-items: start; justify-items: start; gap: 9px; }
+        .ac-footer-links[aria-label="Links do rodapé"] { grid-template-columns: 1fr; }
+        .ac-footer-links a, .ac-footer-links button { overflow-wrap: anywhere; }
+        .ac-footer a, .ac-footer button { color: #edf5ee; text-decoration: none; }
+        .ac-footer a:hover, .ac-footer button:hover { color: #f9a825; }
+        .ac-footer button { padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+        .ac-footer-bottom { width: min(1200px,100%); margin: 20px auto 0; padding-top: 16px; border-top: 1px solid #ffffff2b; color: #aaa; font-size: .85rem; }
+        @media (max-width: 900px) {
+            .ac-footer-inner { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+            .ac-footer-inner > section:first-child { grid-column: 1 / -1; }
+        }
+        @media (max-width: 760px) {
+            .ac-home-header { flex-direction: column; gap: 10px; text-align: center; }
+            .ac-header-city { align-self: flex-end; }
+            .ac-main-nav { width: 100%; justify-content: center; gap: 6px 12px; margin-left: 0; }
+            .ac-shortcuts { grid-template-columns: 1fr; }
+            .ac-featured-partners { grid-template-columns: 1fr; }
+            .ac-hero-slide { min-height: 275px; padding: 30px 7% 68px; }
+            .ac-hero-dots { left: 20px; transform: none; }
+            .ac-purpose { margin-inline: -5.6%; }
+        }
+        @media (max-width: 600px) {
+            .ac-footer { padding: 24px 16px 16px; }
+            .ac-footer-inner { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
+            .ac-footer-inner > section:first-child { grid-column: 1 / -1; }
+            .ac-footer-links[aria-label="Links do rodapé"] { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+            .ac-footer-links a, .ac-footer-links button { font-size: .9rem; }
+            .ac-footer-bottom { margin-top: 16px; font-size: .78rem; }
+        }
+        @media (max-width: 380px) {
+            .ac-footer-inner { grid-template-columns: minmax(0,1fr); }
+            .ac-footer-inner > section:first-child { grid-column: auto; }
+            .ac-footer-links[aria-label="Links do rodapé"] { grid-template-columns: minmax(0,1fr); }
+        }
+        @media (max-width: 600px) {
+            .ac-search-product-grid { grid-template-columns: repeat(3, minmax(0,1fr)) !important; gap: 6px !important; }
+            .ac-search-product-grid > div { min-width: 0; padding: 6px !important; }
+            .ac-search-product-grid > div > div:first-child { height: 68px !important; }
+            .ac-search-product-grid h4 { font-size: .72rem !important; overflow-wrap: anywhere; }
+            .ac-search-product-grid > div > div:last-child > div { font-size: .85rem !important; }
+            #cheapest-prices-container { grid-template-columns: repeat(3, minmax(0,1fr)) !important; gap: 6px !important; }
+            #cheapest-prices-container > div { min-width: 0; padding: 6px !important; }
+            #cheapest-prices-container > div > div:first-child { height: 64px !important; }
+            #cheapest-prices-container h4 { font-size: .7rem !important; overflow-wrap: anywhere; }
+            #cheapest-prices-container > div > div:nth-child(2) { font-size: .85rem !important; }
+        }
+
         :root {
             --primary: #2563eb;
             --primary-light: #eff6ff;
@@ -95,16 +229,6 @@
             margin: 0 auto;
             padding: 24px 5%;
             box-sizing: border-box;
-        }
-
-        #hero-carousel {
-            height: 200px;
-        }
-
-        @media (min-width: 768px) {
-            #hero-carousel {
-                height: 400px;
-            }
         }
 
         .hero-section {
@@ -468,11 +592,11 @@
         }
 
         function showView(mode) {
-            const ids = ['hero-carousel-section', 'all-merchants-section', 'offers-section', 'results', 'initial-state', 'merchant-portal-section', 'cheapest-prices-section'];
+            const ids = ['ac-model-carousel', 'ac-model-shortcuts', 'comer', 'farmacias', 'ondeir', 'agenda-section', 'sobre', 'featured-partners-section', 'all-merchants-section', 'offers-section', 'results', 'initial-state', 'merchant-portal-section', 'cheapest-prices-section'];
             const classes = ['.search-card', '.hero-section'];
 
             // Handle Active State
-            document.querySelectorAll('.nav-link, .bottom-nav-item').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-link, .bottom-nav-item, .ac-main-nav a').forEach(el => el.classList.remove('active'));
             if (mode === 'home') {
                 document.getElementById('nav-home')?.classList.add('active');
                 document.getElementById('bnav-home')?.classList.add('active');
@@ -500,12 +624,12 @@
                 // Restore Home View (Logic-based restore)
                 ids.forEach(id => {
                     const el = document.getElementById(id);
-                    if (id === 'hero-carousel-section' || id === 'offers-section') {
+                    if (id === 'offers-section') {
                         // For the reload to work without infinite loop, we only do it if we are switching back to home from elsewhere
                         if (window.lastMode && window.lastMode !== 'home') {
                             window.location.reload();
                         }
-                    } else if (el && id !== 'merchant-portal-section' && id !== 'results') {
+                    } else if (el && id !== 'merchant-portal-section' && id !== 'results' && id !== 'featured-partners-section' && id !== 'all-merchants-section' && id !== 'sobre' && id !== 'comer' && id !== 'farmacias' && id !== 'ondeir' && id !== 'agenda-section') {
                         el.style.display = '';
                     }
                 });
@@ -517,8 +641,67 @@
                 const el = document.getElementById('all-merchants-section');
                 if (el) {
                     el.style.display = 'block';
+                    loadMerchants();
                     el.scrollIntoView({ behavior: 'smooth' });
                 }
+            } else if (mode === 'partners') {
+                document.getElementById('nav-partners')?.classList.add('active');
+                document.getElementById('bnav-partners')?.classList.add('active');
+                const el = document.getElementById('all-merchants-section');
+                if (el) {
+                    el.style.display = 'block';
+                    loadMerchants();
+                    el.scrollIntoView({ behavior: 'smooth' });
+                }
+            } else if (mode === 'about') {
+                document.getElementById('nav-about')?.classList.add('active');
+                const el = document.getElementById('sobre');
+                if (el) {
+                    el.style.display = 'block';
+                    el.scrollIntoView({ behavior: 'smooth' });
+                }
+            } else if (mode === 'agenda') {
+                document.getElementById('nav-agenda')?.classList.add('active');
+                const el = document.getElementById('agenda-section');
+                if (el) {
+                    el.style.display = 'block';
+                    loadLocalEvents();
+                    el.scrollIntoView({ behavior: 'smooth' });
+                }
+            } else if (mode === 'comer' || mode === 'farmacias' || mode === 'ondeir') {
+                const el = document.getElementById(mode);
+                if (el) el.style.display = 'block';
+
+                const merchantList = document.getElementById('all-merchants-section');
+                const merchantCategory = mode === 'comer' ? 'comer' : mode === 'farmacias' ? 'farmacias' : 'ondeir';
+                if (merchantList) {
+                    merchantList.style.display = 'block';
+                    loadMerchants(merchantCategory);
+                }
+
+                if (mode === 'comer') {
+                    const search = document.getElementById('search-area');
+                    if (search) search.style.display = '';
+                    const products = document.getElementById('results');
+                    if (products) products.style.display = 'block';
+                    const initialState = document.getElementById('initial-state');
+                    if (initialState) initialState.style.display = '';
+
+                    const cheapest = document.getElementById('cheapest-prices-section');
+                    const cheapestItems = document.getElementById('cheapest-prices-container');
+                    if (cheapest && cheapestItems?.children.length) cheapest.style.display = 'block';
+                    const offers = document.getElementById('offers-section');
+                    const offerItems = document.getElementById('offers-container');
+                    if (offers && offerItems?.children.length) offers.style.display = 'block';
+                }
+                if (mode === 'ondeir') {
+                    const agenda = document.getElementById('agenda-section');
+                    if (agenda) {
+                        agenda.style.display = 'block';
+                        loadLocalEvents();
+                    }
+                }
+                (mode === 'ondeir' ? el : merchantList)?.scrollIntoView({ behavior: 'smooth' });
             } else if (mode === 'merchant') {
                 const el = document.getElementById('merchant-portal-section');
                 if (el) {
@@ -543,58 +726,40 @@
         }
 
         // Initialize Home View on Load
-        window.addEventListener('load', () => { window.lastMode = 'home'; });
+        window.addEventListener('load', () => {
+            window.lastMode = 'home';
+            if (window.location.hash === '#parceiros') showView('partners');
+            const sharedEvent = window.location.hash.match(/^#agenda-event-(\d+)$/);
+            if (sharedEvent) showView('agenda');
+        });
     </script>
 </head>
 
 <body>
-    <header>
-        <div class="header-logo-group">
-            <img src="assets/logo.png" alt="Logo" class="logo-img">
-            <h1 class="header-title">Mercado Local</h1>
-        </div>
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <button id="location-btn" onclick="openLocationModal()" style="background: #f1f5f9; color: var(--primary); border: none; padding: 8px 16px; border-radius: 20px; font-weight: 700; cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; gap: 6px;">
-                <span>📍</span> <span id="location-btn-text">Informar CEP</span>
-            </button>
-            <button id="install-btn" class="install-btn">📲 Instalar</button>
-            <nav class="header-nav">
-                <a href="javascript:void(0)" id="nav-home" onclick="showView('home')" class="nav-link active">Início</a>
-                <a href="javascript:void(0)" id="nav-stores" onclick="showView('stores')" class="nav-link">Lojas</a>
-                <a href="perfil_cliente.html" id="nav-profile" class="nav-link">Meu Perfil</a>
-                <a href="javascript:void(0)" id="nav-merchant" onclick="showView('merchant')"
-                    class="nav-link merchant-link">Sou Lojista</a>
-            </nav>
-            <button onclick="sharePlatform()"
-                style="background: none; border: none; color: var(--primary); cursor: pointer; padding: 4px; display: flex; align-items: center;"
-                title="Compartilhar Plataforma">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
-                    <polyline points="16 6 12 2 8 6"></polyline>
-                    <line x1="12" y1="2" x2="12" y2="15"></line>
-                </svg>
-            </button>
-            <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
-        </div>
+    <header class="ac-home-header" id="page-top">
+        <a class="ac-brand" href="#inicio" onclick="showView('home')">🌐 MERCADO LOCAL<span id="ac-brand-edition-name">Ananás Conecta </span></a>
+        <nav class="ac-main-nav" aria-label="Navegação principal">
+            <a href="index.html" id="nav-home" onclick="showView('home')">Início</a>
+            <a href="javascript:void(0)" id="nav-agenda" onclick="showView('agenda')">Agenda</a>
+            <a href="javascript:void(0)" id="nav-about" onclick="showView('about')">Sobre</a>
+            <a href="javascript:void(0)" id="nav-partners" onclick="showView('partners')">Parceiros</a>
+            <a href="perfil_cliente.html" id="nav-profile">Meu Perfil</a>
+        </nav>
+        <button type="button" class="ac-location-btn ac-header-city" onclick="openLocationModal()">Mudar Cidade</button>
     </header>
 
     <nav class="bottom-nav">
-        <a href="javascript:void(0)" id="bnav-home" onclick="showView('home')" class="bottom-nav-item active">
+        <a href="index.html" id="bnav-home" onclick="showView('home')" class="bottom-nav-item active">
             <i>🏠</i>
             <span>Início</span>
         </a>
-        <a href="javascript:void(0)" id="bnav-stores" onclick="showView('stores')" class="bottom-nav-item">
+        <a href="javascript:void(0)" id="bnav-partners" onclick="showView('partners')" class="bottom-nav-item">
             <i>🏪</i>
-            <span>Lojas</span>
+            <span>Parceiros</span>
         </a>
         <a href="perfil_cliente.html" id="bnav-profile" class="bottom-nav-item">
             <i>👤</i>
             <span>Perfil</span>
-        </a>
-        <a href="javascript:void(0)" id="bnav-merchant" onclick="showView('merchant')" class="bottom-nav-item">
-            <i>💼</i>
-            <span>Lojista</span>
         </a>
         <a href="javascript:void(0)" onclick="sharePlatform()" class="bottom-nav-item">
             <i>📤</i>
@@ -602,19 +767,51 @@
         </a>
     </nav>
 
-    <main>
-        <!-- Hero Promotion Carousel moved above hero-section -->
-        <section id="hero-carousel-section" style="display: none; margin-bottom: 24px;">
-            <div id="hero-carousel"
-                style="width: 100%; border-radius: var(--radius-lg); overflow: hidden; position: relative; box-shadow: var(--shadow);">
-                <!-- Promotion slides will be injected here -->
+    <main id="inicio">
+        <section class="ac-hero" id="ac-model-carousel" aria-label="Destaques locais" aria-roledescription="carrossel">
+            <article class="ac-hero-slide ac-hero-seed-slide ac-hero-1 is-active" aria-hidden="false"><h2>🔴 FARMÁCIA DE PLANTÃO HOJE — <span data-ac-city>Ananás</span></h2><p><strong>[Nome da Farmácia]</strong> • Aberto agora até às 22h<br>📍 Endereço local • 📞 Telefone</p><p class="ac-hero-attribution">— Mercado Local · Edição <span data-ac-city>Ananás</span></p></article>
+            <article class="ac-hero-slide ac-hero-seed-slide ac-hero-2" aria-hidden="true"><h2>🔥 PROMOÇÃO DE HOJE — em <span data-ac-city>Ananás</span></h2><p><strong>[Estabelecimento]</strong>: [Oferta] por <strong>R$ [valor]</strong><br>✅ Válido hoje em <span data-ac-city>Ananás</span></p><p class="ac-hero-attribution">— Mercado Local</p></article>
+            <article class="ac-hero-slide ac-hero-seed-slide ac-hero-3" aria-hidden="true"><h2>🎉 O QUE FAZER HOJE EM <span data-ac-city>Ananás</span></h2><p>[Evento] às 21h • [Local]<br>📍 Ponto de referência</p><p class="ac-hero-attribution">— Mercado Local · Edição <span data-ac-city>Ananás</span></p></article>
+            <article class="ac-hero-slide ac-hero-seed-slide ac-hero-4" aria-hidden="true"><h2>🌐 UM SISTEMA, VÁRIAS CIDADES</h2><p>O <strong>Mercado Local</strong> reconhece sua cidade pelo CEP e mostra sempre o que está acontecendo perto de você.</p><p class="ac-hero-attribution">Seja bem-vindo ao seu lugar. Edição: <span data-ac-city>Ananás</span> Conecta 📍🤝🌐</p></article>
+            <div class="ac-hero-dots" aria-label="Escolher destaque"></div>
+            <div class="ac-hero-controls"><button type="button" data-ac-step="-1" aria-label="Destaque anterior">◀</button><button type="button" data-ac-step="1" aria-label="Próximo destaque">▶</button></div>
+        </section>
+        <section class="ac-shortcuts" id="ac-model-shortcuts" aria-label="Acesso rápido">
+            <a class="ac-shortcut" href="javascript:void(0)" onclick="showView('comer')"><span>🍔</span><h3>Comer Agora</h3><p>Encontre lanchonetes, cardápios e promoções do dia</p></a>
+            <a class="ac-shortcut" href="javascript:void(0)" onclick="showView('farmacias')"><span>💊</span><h3>Farmácias</h3><p>Plantão, promoções e remédios com preço baixo</p></a>
+            <a class="ac-shortcut" href="javascript:void(0)" onclick="showView('ondeir')"><span>🍺</span><h3>Onde Ir</h3><p>Bares, eventos e música ao vivo</p></a>
+        </section>
+
+        <section class="ac-category" id="comer" style="display:none;"><h2>🍔 Onde comer hoje?</h2><p>Veja restaurantes e lanchonetes cadastrados na cidade selecionada. Também é possível buscar produtos e promoções publicados pelos parceiros.</p><button type="button" class="ac-catalog-link" onclick="document.getElementById('search-area').scrollIntoView({behavior:'smooth'})">Buscar produtos e ofertas →</button><button type="button" class="ac-catalog-link" onclick="showView('home')">← Início</button></section>
+        <section class="ac-category" id="farmacias" style="display:none;"><h2>💊 Farmácias</h2><p>Veja farmácias e drogarias cadastradas na cidade selecionada. Informações de plantão e contato aparecem no perfil de cada estabelecimento, quando disponíveis.</p><button type="button" class="ac-catalog-link" onclick="showView('farmacias')">Ver farmácias cadastradas →</button><button type="button" class="ac-catalog-link" onclick="showView('home')">← Início</button></section>
+        <section class="ac-category" id="ondeir" style="display:none;"><h2>🍺 Onde a gente se encontra</h2><p>Bares, lazer e eventos locais podem ser divulgados pelos estabelecimentos parceiros.</p><button type="button" class="ac-catalog-link" onclick="showView('agenda')">Ver agenda de eventos →</button><button type="button" class="ac-catalog-link" onclick="showView('partners')">Conhecer os parceiros →</button><button type="button" class="ac-catalog-link" onclick="showView('home')">← Início</button></section>
+
+        <section id="agenda-section" class="ac-agenda" style="display:none;" aria-labelledby="agenda-title">
+            <h2 id="agenda-title" class="ac-section-title">📅 Agenda da cidade</h2>
+            <p id="agenda-city-label" style="color:#64748b;">Eventos próximos dos estabelecimentos parceiros.</p>
+            <div class="ac-agenda-filters" role="group" aria-label="Período dos eventos">
+                <button type="button" class="active" data-agenda-filter="all" onclick="setAgendaFilter('all',this)">📅 Todos</button>
+                <button type="button" data-agenda-filter="today" onclick="setAgendaFilter('today',this)">🔥 Hoje</button>
+                <button type="button" data-agenda-filter="week" onclick="setAgendaFilter('week',this)">📆 Esta semana</button>
+                <button type="button" data-agenda-filter="month" onclick="setAgendaFilter('month',this)">🗓️ Este mês</button>
+                <button type="button" data-agenda-filter="featured" onclick="setAgendaFilter('featured',this)">🎉 Destaques</button>
+                <select id="agenda-category-filter" onchange="renderLocalEvents()" aria-label="Categoria do evento"><option value="">Todas as categorias</option><option value="music">🎵 Música ao vivo</option><option value="party">💃 Festa / Balada</option><option value="fair">🛍️ Feira / Exposição</option><option value="food">🍽️ Gastronomia</option><option value="sports">⚽ Esportes</option><option value="community">🎓 Comunitário</option></select>
+                <input id="agenda-search" class="ac-agenda-search" type="search" placeholder="🔍 Buscar evento ou local" oninput="renderLocalEvents()">
             </div>
-            <div id="hero-dots" style="display: flex; justify-content: center; gap: 8px; margin-top: 10px;"></div>
+            <div id="agenda-events-list" class="ac-agenda-list" aria-live="polite"><p>Carregando agenda...</p></div>
+        </section>
+        <section class="ac-purpose" id="sobre" style="display:none;">
+            <h2>💙 COMO FUNCIONA</h2>
+            <p class="ac-purpose-quote">O <strong>Mercado Local</strong> é uma plataforma regional que conecta pessoas ao comércio da sua cidade.</p>
+            <p class="ac-purpose-quote">Quando você acessa, identificamos sua cidade pelo <strong>CEP</strong> e mostramos automaticamente os estabelecimentos, promoções, farmácia de plantão e eventos mais próximos de você.</p>
+            <p class="ac-purpose-quote">Não importa em qual cidade da região você está — sempre verá o que é seu. E se mudar de cidade? Basta informar seu novo endereço e o sistema se atualiza.</p>
+            <p class="ac-purpose-quote">Feito por gente daqui, para gente daqui. Crescendo juntos, cidade por cidade.</p>
+            <p class="ac-purpose-credit">— <strong>Mercado Local</strong> 🌐 | <em>Edição atual: <span id="ac-about-edition">Ananás Conecta</span></em> 📍</p>
         </section>
 
         <section class="hero-section">
-            <h2>Compare e economize.</h2>
-            <p>Encontre os melhores preços perto de você.</p>
+            <h2>Encontre o que <span data-ac-city>Ananás</span> tem de melhor.</h2>
+            <p>Busque produtos, compare preços e conheça os estabelecimentos parceiros.</p>
         </section>
 
         <!-- Merchant Info Section (Hidden by default) -->
@@ -630,24 +827,36 @@
             </div>
         </section>
 
+        <section id="featured-partners-section" class="ac-section" style="display:none;" aria-labelledby="featured-partners-title">
+            <h2 class="ac-section-title" id="featured-partners-title">🤝 Parceiros em destaque</h2>
+            <p>Conheça alguns dos negócios parceiros de <span data-ac-city>Ananás</span>.</p>
+            <div id="featured-partners-container" class="ac-featured-partners" aria-live="polite"></div>
+            <button type="button" class="ac-catalog-link" onclick="showView('stores')">Ver catálogo completo dos parceiros →</button>
+        </section>
+
         <!-- All Merchants Section -->
-        <section id="all-merchants-section" style="margin-bottom: 32px;">
-            <h3 style="margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-                <span>🏪</span> Parceiros
+        <section id="all-merchants-section" class="ac-partner-list" style="display:none; margin-bottom: 32px; scroll-margin-top: 110px;">
+            <button type="button" class="ac-catalog-link" onclick="showView('partners')">← Voltar aos parceiros em destaque</button>
+            <h3 id="parceiros" style="margin-bottom: 16px; display: flex; align-items: center; gap: 8px; scroll-margin-top: 110px;">
+                <span>🏪</span> <span id="partners-list-title">Parceiros</span>
             </h3>
+            <p style="margin: -8px 0 16px; color: #64748b;">Comércios de <span data-ac-city>Ananás</span> que fazem parte da nossa comunidade. <a href="login.html" style="color: #2e7d32; font-weight: 700;">Cadastre seu negócio →</a></p>
             <div id="all-stores-container"
                 style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 16px;">
                 <!-- All stores will be injected here via app.js -->
             </div>
         </section>
 
-        <section class="search-card">
+        <section class="search-card ac-search" id="search-area">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+                <h2 class="ac-search-title" style="margin:0;">🔎 Buscar produtos e preços</h2>
+                <button id="location-btn" class="ac-location-btn" onclick="openLocationModal()" aria-label="Informar ou alterar CEP" title="Informar ou alterar CEP"><span>📍</span> <span id="location-btn-text">Informar CEP</span></button>
+            </div>
             <form id="search-form" class="search-bar">
                 <input type="text" id="product" class="search-input"
                     placeholder="O que você busca hoje? (ex: Arroz, Café)" required>
                 <button type="submit" class="search-btn">Buscar Preços</button>
             </form>
-
             <div id="trending-container" class="trending-tags-box" style="display: none;">
                 <span class="trending-label">🔥 Buscas:</span>
                 <div id="trending-tags" style="display: contents;"></div>
@@ -680,16 +889,43 @@
         </section>
     </main>
 
+    <footer class="ac-footer">
+        <div class="ac-footer-inner">
+            <section>
+                <h2 class="ac-footer-brand">🌐 MERCADO LOCAL</h2>
+                <p>📍 Você está vendo: <strong id="ac-footer-edition">Ananás Conecta</strong></p>
+                <p>Conectando você ao que é nosso.</p>
+            </section>
+            <section>
+                <h3>Contato</h3>
+                <p>📞 Contato: (63) 9xxxx-xxxx &nbsp; ✉️ contato@mercadolocal.com</p>
+            </section>
+            <section class="ac-footer-links" aria-label="Links do rodapé">
+                <h3>Atalhos</h3>
+                <button id="install-btn" class="install-btn" type="button">📲 Instalar Mercado Local</button>
+                <button type="button" onclick="sharePlatform()">📤 Compartilhar Mercado Local</button>
+                <a href="login.html">Acessar painel do lojista</a>
+                <a href="admin.html" style="font-size:.75rem; color:#777;">Admin</a>
+                <a href="https://wa.me/5563992225774" target="_blank" rel="noopener noreferrer">Falar com um consultor</a>
+            </section>
+        </div>
+        <div class="ac-footer-bottom">© <span id="ac-footer-year"></span> Mercado Local • Sistema de detecção por CEP<br>Feito com carinho por um estudante de Desenvolvimento de Sistemas<br><button type="button" onclick="window.scrollTo({top:0, behavior:'smooth'})" style="margin-top:16px; padding:10px 16px; border:1px solid #aaa; border-radius:8px; background:transparent; color:#fff; font:inherit; cursor:pointer;">↑ Voltar ao topo</button></div>
+    </footer>
+
+    <div id="agenda-event-modal" class="ac-event-detail-modal" onclick="if(event.target===this) closeAgendaEvent()">
+        <article class="ac-event-detail-card"><button type="button" onclick="closeAgendaEvent()" aria-label="Fechar detalhes" style="float:right;border:0;background:none;font-size:1.5rem;cursor:pointer;">&times;</button><div id="agenda-event-detail"></div></article>
+    </div>
+
     <!-- MODAL: LOCALIZAÇÃO DO CLIENTE -->
     <div id="location-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9000; align-items:center; justify-content:center; padding:20px;">
         <div style="background:#fff; width:100%; max-width:400px; padding:32px; border-radius:24px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                <h2 style="margin:0; font-size:1.25rem;">📍 Sua Localização</h2>
+                <h2 style="margin:0; font-size:1.25rem;">📍 Mudar Cidade</h2>
                 <button onclick="document.getElementById('location-modal').style.display='none'" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
             </div>
             <p style="color:#64748b; font-size:0.9rem; margin-bottom:24px;">Informe seu CEP para vermos as lojas disponíveis na sua cidade.</p>
             <div style="margin-bottom:16px;">
-                <input type="text" id="customer-cep-input" placeholder="Apenas números (ex: 01001000)" style="width:100%; padding:14px; border:2px solid #e2e8f0; border-radius:12px; font-size:1.1rem; text-align:center;">
+                <input type="text" id="customer-cep-input" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="Digite seu CEP" style="width:100%; padding:14px; border:2px solid #e2e8f0; border-radius:12px; font-size:1.1rem; text-align:center;">
             </div>
             <div id="customer-city-display" style="text-align:center; font-weight:600; color:var(--primary); margin-bottom:16px; display:none;"></div>
             <button onclick="checkCustomerCep()" style="width:100%; padding:14px; background:var(--primary); color:#fff; border:none; border-radius:12px; font-weight:700; font-size:1rem; cursor:pointer;">Confirmar CEP</button>
@@ -698,8 +934,63 @@
     </div>
 
 
-    <script src="assets/app.js?v=4.0"></script>
+    <script src="assets/app.js?v=4.8"></script>
     <script>
+        // Local welcome carousel from the Mercado Local home model.
+        document.getElementById('ac-footer-year').textContent = new Date().getFullYear();
+        (() => {
+            const carousel = document.querySelector('.ac-hero');
+            if (!carousel) return;
+            const dots = carousel.querySelector('.ac-hero-dots');
+            let slides = [];
+            let index = 0;
+            let interval;
+            const show = (next) => {
+                if (!slides.length) return;
+                index = (next + slides.length) % slides.length;
+                slides.forEach((slide, i) => {
+                    const active = i === index;
+                    slide.classList.toggle('is-active', active);
+                    slide.setAttribute('aria-hidden', String(!active));
+                    dots.children[i].setAttribute('aria-current', String(active));
+                });
+            };
+            const start = () => {
+                clearInterval(interval);
+                interval = setInterval(() => show(index + 1), 4000);
+            };
+            const rebuild = () => {
+                slides = Array.from(carousel.querySelectorAll('.ac-hero-slide'));
+                dots.innerHTML = '';
+                slides.forEach((_, i) => {
+                    const dot = document.createElement('button');
+                    dot.type = 'button';
+                    dot.className = 'ac-hero-dot';
+                    dot.setAttribute('aria-label', `Mostrar destaque ${i + 1}`);
+                    dot.addEventListener('click', () => { show(i); start(); });
+                    dots.appendChild(dot);
+                });
+                if (index >= slides.length) index = 0;
+                show(index);
+                start();
+            };
+            window.refreshAcHeroCarousel = rebuild;
+            carousel.addEventListener('click', event => {
+                if (event.target.closest('.ac-hero-controls, .ac-hero-dots')) return;
+                const slide = event.target.closest('.ac-hero-slide.is-active');
+                if (!slide) return;
+                const key = slide.dataset.slideKey || (slide.classList.contains('ac-hero-1') ? 'pharmacy' : slide.classList.contains('ac-hero-3') ? 'events' : '');
+                if (key === 'pharmacy') showView('farmacias');
+                if (key === 'events') showView('ondeir');
+            });
+            carousel.querySelectorAll('[data-ac-step]').forEach(button => {
+                button.addEventListener('click', () => { show(index + Number(button.dataset.acStep)); start(); });
+            });
+            carousel.addEventListener('mouseenter', () => clearInterval(interval));
+            carousel.addEventListener('mouseleave', start);
+            rebuild();
+        })();
+
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js')
             .then((reg) => console.log('Service Worker Registrado!', reg))

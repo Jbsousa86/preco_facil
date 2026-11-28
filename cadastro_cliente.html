@@ -172,6 +172,16 @@
         .back-link:hover {
             color: var(--text-dark);
         }
+
+        @media (max-width: 480px) {
+            body { align-items: flex-start; padding: 12px 0; }
+            .container { padding: 12px; }
+            .card { padding: 28px 20px; border-radius: 18px; }
+            .title { font-size: clamp(1.4rem, 7vw, 1.8rem); }
+            .desc { font-size: .95rem; margin-bottom: 24px; }
+            .input-group input, .btn { min-height: 48px; }
+            .lgpd-notice { padding: 12px; }
+        }
     </style>
 </head>
 <body>

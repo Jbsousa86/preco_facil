@@ -30,6 +30,23 @@ function getCustomerCity() {
     } catch(e) { return ''; }
 }
 
+function getCustomerLocation() {
+    try {
+        const locationData = JSON.parse(localStorage.getItem('customer_location'));
+        return locationData && locationData.city && locationData.state ? locationData : null;
+    } catch (e) { return null; }
+}
+
+function getCustomerLocationQuery() {
+    const locationData = getCustomerLocation();
+    const query = new URLSearchParams();
+    if (locationData) {
+        query.set('city', locationData.city);
+        if (locationData.state) query.set('state', locationData.state);
+    }
+    return query;
+}
+
 function openLocationModal() {
     document.getElementById('location-modal').style.display = 'flex';
     try {
@@ -47,6 +64,60 @@ function updateLocationButton() {
     const btnText = document.getElementById('location-btn-text');
     if (btnText) {
         btnText.innerText = city ? city : 'Informar CEP';
+    }
+    updateCityEdition();
+}
+
+function updateCityEdition() {
+    const city = getCustomerCity() || 'Ananás';
+
+    const editionText = `${city} Conecta`;
+    const brandName = document.getElementById('ac-brand-edition-name');
+    if (brandName) brandName.textContent = editionText;
+
+    const edition = document.getElementById('ac-city-edition');
+    if (edition) edition.textContent = `📍 Edição: ${editionText}`;
+
+    const aboutEdition = document.getElementById('ac-about-edition');
+    if (aboutEdition) aboutEdition.textContent = editionText;
+
+    const footerEdition = document.getElementById('ac-footer-edition');
+    if (footerEdition) footerEdition.textContent = editionText;
+
+    const footerCepInput = document.getElementById('footer-cep-input');
+    if (footerCepInput) {
+        try {
+            const loc = JSON.parse(localStorage.getItem('customer_location'));
+            footerCepInput.value = loc && loc.cep ? loc.cep : '';
+        } catch (e) {
+            footerCepInput.value = '';
+        }
+    }
+
+    document.querySelectorAll('[data-ac-city]').forEach(element => {
+        element.textContent = city;
+    });
+}
+
+document.addEventListener('DOMContentLoaded', updateCityEdition);
+window.addEventListener('storage', event => {
+    if (event.key === 'customer_location') updateCityEdition();
+});
+
+async function submitFooterCep(event) {
+    event.preventDefault();
+    const footerInput = document.getElementById('footer-cep-input');
+    const modalInput = document.getElementById('customer-cep-input');
+    if (!footerInput || !modalInput) return;
+
+    modalInput.value = footerInput.value;
+    const status = document.getElementById('ac-footer-city-status');
+    try {
+        await checkCustomerCep();
+    } finally {
+        if (status && getCustomerCity()) {
+            status.textContent = `Cidade atualizada: ${getCustomerCity()} Conecta`;
+        }
     }
 }
 
@@ -72,6 +143,8 @@ async function checkCustomerCep() {
         };
         
         localStorage.setItem('customer_location', JSON.stringify(locationData));
+        const footerCepInput = document.getElementById('footer-cep-input');
+        if (footerCepInput) footerCepInput.value = cepInput;
         document.getElementById('customer-city-display').innerText = `${data.localidade} - ${data.uf}`;
         document.getElementById('customer-city-display').style.display = 'block';
         updateLocationButton();
@@ -107,8 +180,8 @@ if (form) {
         window.history.pushState({}, '', newUrl);
 
         try {
-            const city = getCustomerCity();
-            const res = await fetch(`${API_BASE_URL}/api/search?product=${encodeURIComponent(product)}${city ? '&city=' + encodeURIComponent(city) : ''}`);
+            const locationQuery = getCustomerLocationQuery();
+            const res = await fetch(`${API_BASE_URL}/api/search?product=${encodeURIComponent(product)}&${locationQuery.toString()}`);
             if (!res.ok) throw new Error('Erro na resposta do servidor');
             const data = await res.json();
 
@@ -156,7 +229,7 @@ function renderResults(data) {
             <h3 style="margin:0 0 16px 0; color:var(--primary); display:flex; align-items:center; gap:8px; font-size:1.1rem;">
                 <span style="font-size:1.5rem;">🔍</span> Os Melhores Preços
             </h3>
-            <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap:12px;">
+            <div class="ac-search-product-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap:12px;">
                 ${spotlightItems.map(p => {
                     const isPromo = p.promo_price && new Date(p.promo_expires_at) > new Date();
                     const finalPrice = isPromo ? p.promo_price : p.price;
@@ -186,7 +259,7 @@ function renderResults(data) {
     if (sorted.length > 15) {
         html += `
         <h3 style="margin-bottom: 20px; color:#64748b; font-size:1rem;">Mais resultados:</h3>
-        <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap:12px;">
+        <div class="ac-search-product-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap:12px;">
             ${sorted.slice(15).map(p => {
                 const isPromo = p.promo_price && new Date(p.promo_expires_at) > new Date();
                 const finalPrice = isPromo ? p.promo_price : p.price;
@@ -265,8 +338,8 @@ window.searchTrending = (term) => {
 
 async function loadTrendingOffers() {
     try {
-        const city = getCustomerCity();
-        const res = await fetch(`${API_BASE_URL}/api/offers/trending${city ? '?city=' + encodeURIComponent(city) : ''}`);
+        const locationQuery = getCustomerLocationQuery();
+        const res = await fetch(`${API_BASE_URL}/api/offers/trending${locationQuery.toString() ? '?' + locationQuery.toString() : ''}`);
         if (res.ok) {
             const offers = await res.json();
             const container = document.getElementById('offers-container');
@@ -303,14 +376,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     loadTrending();
     loadHeroPromotions();
+    loadHomeSeedSlides();
     loadMerchants();
+    loadFeaturedPartners();
     loadCheapest();
 });
 
 async function loadCheapest() {
     try {
-        const city = getCustomerCity();
-        const res = await fetch(`${API_BASE_URL}/api/prices/cheapest${city ? '?city=' + encodeURIComponent(city) : ''}`);
+        const locationQuery = getCustomerLocationQuery();
+        const res = await fetch(`${API_BASE_URL}/api/prices/cheapest${locationQuery.toString() ? '?' + locationQuery.toString() : ''}`);
         if (res.ok) {
             const items = await res.json();
             const section = document.getElementById('cheapest-prices-section');
@@ -338,82 +413,246 @@ async function loadCheapest() {
     } catch (e) { console.error(e); }
 }
 
-let heroCarouselIndex = 0;
 async function loadHeroPromotions() {
     try {
         const res = await fetch(`${API_BASE_URL}/api/banners`);
+        if (!res.ok) throw new Error(`Falha ao carregar banners (${res.status}).`);
         const offers = await res.json();
-        
-        const section = document.getElementById('hero-carousel-section');
-        const carousel = document.getElementById('hero-carousel');
-        const dots = document.getElementById('hero-dots');
-        
-        if (offers.length === 0) return;
-        
-        section.style.display = 'block';
-        
-        carousel.innerHTML = offers.map((o, i) => {
-            const link = (o.link_url && o.link_url !== 'null' && String(o.link_url).trim() !== '') ? o.link_url : '';
-            const isActive = (i === 0);
-            
-            // Se tiver link, usa <a>, se não tiver usa <div>
-            const tag = link ? 'a' : 'div';
-            const hrefAttr = link ? `href="${link.startsWith('http') ? link : 'https://' + link}" target="_blank"` : '';
-            
-            return `
-                <${tag} ${hrefAttr} class="carousel-slide" 
-                     style="position:absolute; inset:0; opacity:${isActive?1:0}; display:${isActive?'block':'none'}; text-decoration:none; transition: opacity 0.8s ease; ${link ? 'cursor:pointer;' : 'cursor:default; pointer-events:none; opacity:1 !important;'}" >
-                    <img src="${getFullUrl(o.image_url)}" style="width:100%; height:100%; object-fit:cover;">
-                    ${o.title ? `
-                    <div style="position:absolute; inset:0; background:linear-gradient(transparent, rgba(0,0,0,0.7)); display:flex; flex-direction:column; justify-content:flex-end; padding:24px; color:#fff; pointer-events:none;">
-                        <h2 style="margin:0; font-size:1.5rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${o.title}</h2>
-                    </div>
-                    ` : ''}
-                </${tag}>
-            `;
-        }).join('');
-        
-        dots.innerHTML = offers.map((_, i) => `
-            <div class="dot" style="width:12px; height:4px; border-radius:2px; background:${i===0?'var(--primary)':'rgba(0,0,0,0.2)'}; transition: all 0.3s;"></div>
-        `).join('');
-        
-        if (offers.length > 1) {
-            if (window.heroCarouselTimer) clearInterval(window.heroCarouselTimer);
-            window.heroCarouselTimer = setInterval(() => {
-                const slides = carousel.querySelectorAll('.carousel-slide');
-                const dotEls = dots.querySelectorAll('.dot');
-                if(!slides.length) return;
-                
-                const prevSlide = slides[heroCarouselIndex];
-                prevSlide.style.opacity = 0;
-                // Remove do fluxo de cliques após a transição
-                setTimeout(() => { 
-                    if (prevSlide.style.opacity == "0") prevSlide.style.display = 'none'; 
-                }, 800);
-                
-                dotEls[heroCarouselIndex].style.background = 'rgba(0,0,0,0.2)';
-                dotEls[heroCarouselIndex].style.width = '12px';
-                
-                heroCarouselIndex = (heroCarouselIndex + 1) % offers.length;
-                
-                const nextSlide = slides[heroCarouselIndex];
-                nextSlide.style.display = 'block';
-                // Pequeno delay para o navegador registrar o display:block antes da opacidade
-                setTimeout(() => { nextSlide.style.opacity = 1; }, 20);
-                
-                dotEls[heroCarouselIndex].style.background = 'var(--primary)';
-                dotEls[heroCarouselIndex].style.width = '24px';
-            }, 5000);
-        }
-        
+        const carousel = document.getElementById('ac-model-carousel');
+        if (!carousel || offers.length === 0) return;
+
+        carousel.querySelectorAll('.ac-hero-banner-slide').forEach(slide => slide.remove());
+        offers.forEach(offer => {
+            const slide = document.createElement('article');
+            slide.className = 'ac-hero-slide ac-hero-banner-slide';
+            slide.setAttribute('aria-hidden', 'true');
+
+            const image = document.createElement('img');
+            image.src = getFullUrl(offer.image_url);
+            image.alt = '';
+            slide.appendChild(image);
+
+            let bannerUrl = '';
+            if (offer.link_url && String(offer.link_url).trim() && offer.link_url !== 'null') {
+                const rawUrl = String(offer.link_url).trim();
+                bannerUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl.replace(/^\/\//, '')}`;
+                try {
+                    const parsedUrl = new URL(bannerUrl);
+                    if (!['http:', 'https:'].includes(parsedUrl.protocol)) bannerUrl = '';
+                } catch (_) { bannerUrl = ''; }
+            }
+            if (bannerUrl) {
+                slide.style.cursor = 'pointer';
+                slide.addEventListener('click', event => {
+                    if (event.target.closest('a')) return;
+                    window.open(bannerUrl, '_blank', 'noopener,noreferrer');
+                });
+                slide.addEventListener('keydown', event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        window.open(bannerUrl, '_blank', 'noopener,noreferrer');
+                    }
+                });
+                slide.tabIndex = 0;
+                slide.setAttribute('role', 'link');
+                slide.setAttribute('aria-label', offer.title ? `Abrir ${offer.title}` : 'Abrir link do banner');
+            }
+
+            carousel.insertBefore(slide, carousel.querySelector('.ac-hero-dots'));
+        });
+        window.refreshAcHeroCarousel?.();
     } catch (e) { console.error(e); }
 }
 
-async function loadMerchants() {
+async function loadHomeSeedSlides() {
+    const carousel = document.getElementById('ac-model-carousel');
+    if (!carousel) return;
+
     try {
-        const city = getCustomerCity();
-        const res = await fetch(`${API_BASE_URL}/api/stores${city ? '?city=' + encodeURIComponent(city) : ''}`);
-        const stores = await res.json();
+        const location = getCustomerLocation();
+        const params = new URLSearchParams({ city: location ? location.city : 'Ananás', state: location ? location.state : 'TO' });
+        const response = await fetch(`${API_BASE_URL}/api/home-slides?${params.toString()}`);
+        if (!response.ok) throw new Error(`Falha ao carregar blocos iniciais (${response.status}).`);
+        const slides = await response.json();
+        const dots = carousel.querySelector('.ac-hero-dots');
+        if (!dots) return;
+
+        carousel.querySelectorAll('.ac-hero-seed-slide').forEach(slide => slide.remove());
+        const city = getCustomerCity() || 'Ananás';
+        slides.forEach((item, index) => {
+            const slide = document.createElement('article');
+            slide.className = 'ac-hero-slide ac-hero-seed-slide';
+            slide.dataset.slideKey = item.slide_key;
+            slide.setAttribute('aria-hidden', 'true');
+            slide.style.backgroundColor = item.background_color;
+            slide.style.borderLeftColor = item.border_color;
+
+            const heading = document.createElement('h2');
+            heading.textContent = String(item.title || '').replace(/\{\{cidade\}\}/gi, city);
+            slide.appendChild(heading);
+
+            const body = document.createElement('p');
+            body.className = 'ac-hero-seed-body';
+            body.textContent = String(item.body || '').replace(/\{\{cidade\}\}/gi, city);
+            slide.appendChild(body);
+
+            const attributionText = String(item.attribution || '').replace(/\{\{cidade\}\}/gi, city);
+            if (attributionText) {
+                const attribution = document.createElement('p');
+                attribution.className = 'ac-hero-attribution';
+                attribution.textContent = attributionText;
+                slide.appendChild(attribution);
+            }
+
+            carousel.insertBefore(slide, dots);
+        });
+        window.refreshAcHeroCarousel?.();
+    } catch (error) {
+        console.error('Não foi possível carregar os blocos editáveis do carrossel:', error);
+    }
+}
+
+async function loadFeaturedPartners() {
+    const container = document.getElementById('featured-partners-container');
+    if (!container) return;
+
+    container.innerHTML = '<p role="status">Carregando parceiros...</p>';
+
+    const featured = [
+        { label: 'Bar do Querido', icon: '🍻', match: 'bardoquerido' },
+        { label: 'Eliane Importados', icon: '🛍️', match: 'elianeimportados' },
+        { label: "Hero's Burger", icon: '🍔', match: 'herosburger' }
+    ];
+
+    const customerLocation = getCustomerLocation();
+    if (!customerLocation) {
+        container.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#64748b;">Informe seu CEP para ver parceiros da sua cidade. <button type="button" class="ac-catalog-link" onclick="openLocationModal()">Informar CEP</button></div>';
+        return;
+    }
+
+    const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const matchesPartner = (name, key) => {
+        const normalizedName = normalize(name);
+        if (key === 'bardoquerido') return normalizedName.includes('bar') && normalizedName.includes('querido');
+        if (key === 'elianeimportados') return normalizedName.includes('eliane') && normalizedName.includes('importad');
+        if (key === 'herosburger') return normalizedName.includes('hero') && normalizedName.includes('burg');
+        return false;
+    };
+
+    try {
+        const locationQuery = getCustomerLocationQuery();
+        const res = await fetch(`${API_BASE_URL}/api/stores?${locationQuery.toString()}`);
+        if (!res.ok) throw new Error('Não foi possível carregar os parceiros.');
+        const stores = (await res.json()).filter(store => !store.is_blocked);
+
+        const cards = featured.map(item => {
+            const store = stores.find(candidate => matchesPartner(candidate.name, item.match));
+            if (!store) {
+                return `<div class="ac-featured-card" aria-label="${item.label} indisponível nesta cidade"><div class="ac-featured-icon">${item.icon}</div><strong>${item.label}</strong><span>Não encontrado nesta cidade</span></div>`;
+            }
+
+            const externalUrl = store.external_url && store.external_url.trim() !== ''
+                ? (/^https?:\/\//i.test(store.external_url) ? store.external_url : `https://${store.external_url.replace(/^\/\//, '')}`)
+                : '';
+            const opensHeroSite = item.match === 'herosburger' && externalUrl;
+            const href = opensHeroSite ? externalUrl : (externalUrl ? `transition.html?id=${store.id}` : `store_profile.html?id=${store.id}`);
+            const visual = store.logo_url
+                ? `<img src="${getFullUrl(store.logo_url)}" alt="Logo de ${store.name}">`
+                : `<div class="ac-featured-icon">${item.icon}</div>`;
+            const target = opensHeroSite ? ' target="_blank" rel="noopener noreferrer"' : '';
+            const action = opensHeroSite ? 'Visitar site →' : 'Ver perfil →';
+            return `<a class="ac-featured-card" href="${href}"${target}>${visual}<strong>${store.name}</strong><span>${action}</span></a>`;
+        }).join('');
+        container.innerHTML = cards;
+    } catch (error) {
+        console.error(error);
+        const fallbackCards = '<p role="status">Não foi possível carregar os parceiros da cidade selecionada.</p>';
+        container.innerHTML = fallbackCards;
+    }
+}
+
+async function openFeaturedPartner(key) {
+    const customerLocation = getCustomerLocation();
+    if (!customerLocation) {
+        openLocationModal();
+        return;
+    }
+    // Abra a aba durante o clique do usuário; depois da chamada à API, pop-ups
+    // costumam ser bloqueados pelos navegadores.
+    const partnerTab = key === 'herosburger' ? window.open('about:blank', '_blank') : null;
+    const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const matchesPartner = name => {
+        const normalizedName = normalize(name);
+        if (key === 'bardoquerido') return normalizedName.includes('bar') && normalizedName.includes('querido');
+        if (key === 'elianeimportados') return normalizedName.includes('eliane') && normalizedName.includes('importad');
+        if (key === 'herosburger') return normalizedName.includes('hero') && normalizedName.includes('burg');
+        return false;
+    };
+
+    try {
+        const locationQuery = getCustomerLocationQuery();
+        const res = await fetch(`${API_BASE_URL}/api/stores?${locationQuery.toString()}`);
+        if (!res.ok) throw new Error('Catálogo indisponível');
+        const stores = (await res.json()).filter(store => !store.is_blocked);
+        const store = stores.find(candidate => matchesPartner(candidate.name));
+        if (!store) {
+            if (partnerTab) partnerTab.close();
+            alert('Este parceiro ainda não foi encontrado no catálogo.');
+            return;
+        }
+        const externalUrl = store.external_url && store.external_url.trim() !== ''
+            ? (/^https?:\/\//i.test(store.external_url) ? store.external_url : `https://${store.external_url.replace(/^\/\//, '')}`)
+            : '';
+        if (key === 'herosburger' && externalUrl) {
+            if (partnerTab) {
+                partnerTab.opener = null;
+                partnerTab.location.replace(externalUrl);
+            } else {
+                window.location.href = externalUrl;
+            }
+            return;
+        }
+        if (partnerTab) partnerTab.close();
+        window.location.href = externalUrl ? `transition.html?id=${store.id}` : `store_profile.html?id=${store.id}`;
+    } catch (error) {
+        console.error(error);
+        if (partnerTab) partnerTab.close();
+        alert('Não foi possível abrir o parceiro. Verifique a conexão com o catálogo e tente novamente.');
+    }
+}
+
+function normalizeStoreCategoryText(value) {
+    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+}
+
+function storeMatchesQuickCategory(store, category) {
+    const name = normalizeStoreCategoryText(store.name);
+    const declared = normalizeStoreCategoryText(store.business_type || store.store_type || store.category || '');
+    const text = `${name} ${declared}`;
+    if (category === 'comer') return /restaurante|lanch|hamburg|burger|pizzaria|churrascaria|pastelaria|cafeteria|sorveteria|acai|doceria|confeitaria|padaria|bar e cozinha|food/.test(text);
+    if (category === 'farmacias') return /farmacia|drogaria|drugstore/.test(text);
+    if (category === 'ondeir') return /(^|[^a-z])bar([^a-z]|$)|pub|boteco|choperia|cervejaria|gastrobar|adega|balada|boate/.test(text);
+    return true;
+}
+
+async function loadMerchants(category = '') {
+    const allStoresContainer = document.getElementById('all-stores-container');
+    if (allStoresContainer) allStoresContainer.innerHTML = '<div role="status" style="grid-column:1/-1; text-align:center; padding:20px; color:#64748b;">Carregando lojistas cadastrados...</div>';
+
+    try {
+        const location = getCustomerLocation();
+        if (!location) {
+            if (allStoresContainer) allStoresContainer.innerHTML = '<div style="text-align:center; width:100%; grid-column:1/-1; padding:20px; color:#64748b;">Informe seu CEP para ver estabelecimentos da sua cidade. <button type="button" class="ac-catalog-link" onclick="openLocationModal()">Informar CEP</button></div>';
+            return;
+        }
+        const city = location.city;
+        const categoryLabels = { comer: 'Restaurantes e lanchonetes', farmacias: 'Farmácias', ondeir: 'Bares e locais para sair' };
+        const title = document.getElementById('partners-list-title');
+        if (title) title.textContent = categoryLabels[category] ? `${categoryLabels[category]} em ${city}` : `Parceiros em ${city}`;
+        const locationQuery = getCustomerLocationQuery();
+        const res = await fetch(`${API_BASE_URL}/api/stores?${locationQuery.toString()}`);
+        if (!res.ok) throw new Error(`Falha ao carregar lojistas (${res.status}).`);
+        const stores = (await res.json()).filter(store => !store.is_blocked);
         
         if (stores.length === 0 && city) {
             const allStoresContainer = document.getElementById('all-stores-container');
@@ -423,10 +662,9 @@ async function loadMerchants() {
             return;
         }
 
-        const activeStores = stores.filter(s => !s.is_blocked);
-        const allStoresContainer = document.getElementById('all-stores-container');
+        const activeStores = category ? stores.filter(store => storeMatchesQuickCategory(store, category)) : stores;
         if (allStoresContainer) {
-            allStoresContainer.innerHTML = activeStores.map(s => {
+            allStoresContainer.innerHTML = activeStores.length ? activeStores.map(s => {
                 const hasPromo = s.has_promo; // This column already exists in our updated API
                 const isExternal = s.external_url && s.external_url.trim() !== '';
                 const linkHref = isExternal ? `transition.html?id=${s.id}` : `store_profile.html?id=${s.id}`;
@@ -439,9 +677,139 @@ async function loadMerchants() {
                     ${isExternal ? `<div style="background:#10b981; color:#fff; font-size:0.5rem; padding:2px 4px; border-radius:4px; font-weight:800; text-transform:uppercase; margin-top:-12px; z-index:2;">Parceiro Oficial</div>` : ''}
                     <span style="font-size:0.75rem; font-weight:600; color:${hasPromo ? '#d97706' : (isExternal ? '#10b981' : '#1e293b')}; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:${isExternal ? '0' : '0'};">${s.name}</span>
                 </div>
-            `;}).join('');
+            `;}).join('') : `<div style="grid-column:1/-1;text-align:center;padding:20px;color:#64748b;">${category ? `Nenhum estabelecimento desta categoria foi encontrado em ${city}.` : 'Nenhum lojista cadastrado encontrado.'}</div>`;
         }
-    } catch (e) { console.error(e); }
+    } catch (e) {
+        console.error(e);
+        if (allStoresContainer) {
+            allStoresContainer.innerHTML = '<div role="alert" style="grid-column:1/-1; text-align:center; padding:20px; color:#b91c1c;">Não foi possível carregar os lojistas. Verifique se o servidor está ativo e tente novamente.<br><button type="button" onclick="loadMerchants()" style="margin-top:10px; padding:8px 12px; border:0; border-radius:6px; background:#2e7d32; color:#fff; cursor:pointer;">Tentar novamente</button></div>';
+        }
+    }
+}
+
+let agendaEvents = [];
+let agendaFilter = 'all';
+
+function escapeAgendaHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+}
+
+function agendaEventDate(value) {
+    return new Date(`${String(value).slice(0, 10)}T00:00:00`);
+}
+
+async function loadLocalEvents() {
+    const container = document.getElementById('agenda-events-list');
+    const label = document.getElementById('agenda-city-label');
+    if (!container) return;
+    const location = getCustomerLocation();
+    if (!location) {
+        container.innerHTML = '<div style="padding:22px;text-align:center;color:#64748b;">Informe seu CEP para ver eventos da sua cidade. <br><button type="button" class="ac-catalog-link" onclick="openLocationModal()">Informar CEP</button></div>';
+        if (label) label.textContent = 'A agenda mostra apenas eventos aprovados da cidade e UF do CEP escolhido.';
+        return;
+    }
+    if (label) label.textContent = `Eventos aprovados em ${location.city} / ${location.state}`;
+    container.innerHTML = '<p role="status">Buscando eventos da sua cidade...</p>';
+    try {
+        const params = new URLSearchParams({ city: location.city, state: location.state });
+        const response = await fetch(`${API_BASE_URL}/api/events?${params.toString()}`);
+        if (!response.ok) throw new Error('Não foi possível carregar a agenda desta cidade.');
+        agendaEvents = await response.json();
+        renderLocalEvents();
+        const sharedEvent = window.location.hash.match(/^#agenda-event-(\d+)$/);
+        if (sharedEvent) openAgendaEvent(Number(sharedEvent[1]));
+    } catch (error) {
+        container.innerHTML = `<p role="alert" style="color:#b91c1c;">${escapeAgendaHtml(error.message)}</p>`;
+    }
+}
+
+function setAgendaFilter(filter, button) {
+    agendaFilter = filter;
+    document.querySelectorAll('[data-agenda-filter]').forEach(item => item.classList.toggle('active', item === button));
+    renderLocalEvents();
+}
+
+function renderLocalEvents() {
+    const container = document.getElementById('agenda-events-list');
+    if (!container) return;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const category = document.getElementById('agenda-category-filter')?.value || '';
+    const search = (document.getElementById('agenda-search')?.value || '').trim().toLocaleLowerCase('pt-BR');
+    const visible = agendaEvents.filter(item => {
+        const date = agendaEventDate(item.event_date);
+        const days = Math.floor((date - today) / 86400000);
+        const inRange = agendaFilter === 'today' ? days === 0
+            : agendaFilter === 'week' ? days >= 0 && days <= 6
+            : agendaFilter === 'month' ? date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear()
+            : agendaFilter === 'featured' ? Boolean(item.highlight)
+            : true;
+        const inCategory = !category || item.category === category;
+        const searchText = `${item.title} ${item.description} ${item.venue} ${item.store_name}`.toLocaleLowerCase('pt-BR');
+        return inRange && inCategory && (!search || searchText.includes(search));
+    });
+    if (!visible.length) {
+        container.innerHTML = '<div style="padding:28px;text-align:center;color:#64748b;">Nenhum evento encontrado com esses filtros.</div>';
+        return;
+    }
+
+    const icons = { music: '🎵', party: '💃', fair: '🛍️', food: '🍽️', sports: '⚽', community: '🎓' };
+    const categoryLabels = { music: 'Música ao vivo', party: 'Festa / Balada', fair: 'Feira / Exposição', food: 'Gastronomia', sports: 'Esportes', community: 'Comunitário' };
+    container.innerHTML = visible.map(item => {
+        const eventDate = agendaEventDate(item.event_date);
+        const formattedDate = eventDate.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+        const start = String(item.start_time || '').slice(0, 5);
+        const end = item.end_time ? ` – ${String(item.end_time).slice(0, 5)}` : '';
+        const entrance = item.admission_type === 'paid' ? `Entrada: R$ ${Number(item.admission_price || 0).toFixed(2).replace('.', ',')}` : 'Entrada gratuita';
+        return `<article class="ac-event-card" id="agenda-event-card-${Number(item.id)}">${item.image_url ? `<img src="${escapeAgendaHtml(item.image_url)}" alt="Imagem do evento ${escapeAgendaHtml(item.title)}">` : ''}<div><span style="color:#2e7d32;font-weight:700;">${icons[item.category] || '📅'} ${categoryLabels[item.category] || escapeAgendaHtml(item.category)}${item.repeat_weekly ? ' • Toda semana' : ''}</span><h3 style="margin:7px 0;">${escapeAgendaHtml(item.title)}</h3><div class="ac-event-meta">🗓️ ${escapeAgendaHtml(formattedDate)}<br>📍 ${escapeAgendaHtml(item.venue)} • ${escapeAgendaHtml(item.store_name)}<br>⏰ ${escapeAgendaHtml(start + end)} • 🎟️ ${escapeAgendaHtml(entrance)}</div>${item.highlight ? `<p style="margin:8px 0;color:#b45309;font-weight:700;">✨ ${escapeAgendaHtml(item.highlight)}</p>` : ''}<div class="ac-event-actions"><button type="button" onclick="openAgendaEvent(${Number(item.id)})">Ver detalhes</button><button type="button" onclick="shareAgendaEvent(${Number(item.id)})">💬 Compartilhar</button><select id="agenda-reminder-${Number(item.id)}" aria-label="Antecedência do lembrete"><option value="15">Lembrar 15 min antes</option><option value="60">Lembrar 1 hora antes</option><option value="1440">Lembrar 1 dia antes</option></select><button type="button" onclick="downloadAgendaReminder(${Number(item.id)})">📅 Salvar lembrete</button></div></div></article>`;
+    }).join('');
+}
+
+function openAgendaEvent(id) {
+    const item = agendaEvents.find(event => Number(event.id) === Number(id));
+    if (!item) return;
+    const date = agendaEventDate(item.event_date).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+    const address = [item.venue, item.store_street, item.store_number, item.store_neighborhood, item.city, item.state].filter(Boolean).join(', ');
+    const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+    const phone = String(item.store_phone || '').replace(/[^+\d]/g, '');
+    const entrance = item.admission_type === 'paid' ? `R$ ${Number(item.admission_price || 0).toFixed(2).replace('.', ',')}` : 'Gratuita';
+    document.getElementById('agenda-event-detail').innerHTML = `${item.image_url ? `<img src="${escapeAgendaHtml(item.image_url)}" alt="${escapeAgendaHtml(item.title)}">` : ''}<h2>${escapeAgendaHtml(item.title)}</h2><p style="color:#64748b;">📅 ${escapeAgendaHtml(date)}<br>⏰ ${escapeAgendaHtml(String(item.start_time).slice(0,5))}${item.end_time ? ` até ${escapeAgendaHtml(String(item.end_time).slice(0,5))}` : ''}<br>📍 ${escapeAgendaHtml(address)}<br>🎟️ Entrada ${escapeAgendaHtml(entrance)}${item.repeat_weekly ? '<br>🔄 Evento semanal' : ''}</p><p style="white-space:pre-line;">${escapeAgendaHtml(item.description || '')}</p>${item.highlight ? `<p><strong>✨ ${escapeAgendaHtml(item.highlight)}</strong></p>` : ''}<div class="ac-event-actions"><a href="${map}" target="_blank" rel="noopener noreferrer">📍 Como chegar</a>${phone ? `<a href="tel:${escapeAgendaHtml(phone)}">📞 Ligar</a>` : ''}<button type="button" onclick="shareAgendaEvent(${Number(item.id)})">💬 Compartilhar</button><button type="button" onclick="downloadAgendaReminder(${Number(item.id)})">📅 Lembrete</button></div>`;
+    document.getElementById('agenda-event-modal').style.display = 'flex';
+}
+
+function closeAgendaEvent() {
+    const modal = document.getElementById('agenda-event-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+async function shareAgendaEvent(id) {
+    const item = agendaEvents.find(event => Number(event.id) === Number(id));
+    if (!item) return;
+    const date = agendaEventDate(item.event_date).toLocaleDateString('pt-BR');
+    const url = new URL(window.location.href);
+    url.hash = `agenda-event-${item.id}`;
+    const text = `${item.title} • ${date} às ${String(item.start_time).slice(0,5)} • ${item.store_name}, ${item.city}/${item.state}\n${url.href}`;
+    if (navigator.share) {
+        try { await navigator.share({ title: item.title, text, url: url.href }); } catch (error) {}
+    } else {
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    }
+}
+
+function downloadAgendaReminder(id) {
+    const item = agendaEvents.find(event => Number(event.id) === Number(id));
+    if (!item) return;
+    const date = String(item.event_date).slice(0, 10).replace(/-/g, '');
+    const time = String(item.start_time).slice(0, 5).replace(':', '') + '00';
+    const start = `${date}T${time}`;
+    const alarmMinutes = Number(document.getElementById(`agenda-reminder-${item.id}`)?.value || 15);
+    const description = [item.description, item.highlight].filter(Boolean).join(' — ').replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/;/g, '\\;').replace(/\n/g, '\\n');
+    const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mercado Local//Agenda//PT-BR','BEGIN:VEVENT',`UID:mercadolocal-event-${item.id}@mercadolocal`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')}`,`DTSTART:${start}`,`SUMMARY:${item.title.replace(/[,;]/g,' ')}`,`LOCATION:${[item.venue,item.city,item.state].filter(Boolean).join(', ').replace(/[,;]/g,' ')}`,`DESCRIPTION:${description}`,'BEGIN:VALARM',`TRIGGER:-PT${alarmMinutes}M`,'ACTION:DISPLAY','DESCRIPTION:Lembrete de evento','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    link.download = `evento-${item.id}.ics`;
+    link.click();
+    URL.revokeObjectURL(link.href);
 }
 
 // PWA Logic

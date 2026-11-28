@@ -161,6 +161,70 @@ async function initializeDatabase() {
             );
         `).catch(e => console.error('Erro ao criar tabela global_banners:', e.message));
 
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS home_seed_slides (
+                id SERIAL PRIMARY KEY,
+                slide_key VARCHAR(80) UNIQUE NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL DEFAULT '',
+                attribution TEXT DEFAULT '',
+                background_color VARCHAR(7) NOT NULL DEFAULT '#ffebee',
+                border_color VARCHAR(7) NOT NULL DEFAULT '#c62828',
+                position INTEGER NOT NULL DEFAULT 0,
+                is_active BOOLEAN NOT NULL DEFAULT TRUE
+            );
+        `).catch(e => console.error('Erro ao criar tabela home_seed_slides:', e.message));
+        await pool.query(`
+            INSERT INTO home_seed_slides (slide_key, title, body, attribution, background_color, border_color, position)
+            VALUES
+                ('pharmacy', '🔴 FARMÁCIA DE PLANTÃO HOJE — {{cidade}}', E'[Nome da Farmácia] • Aberto agora até às 22h\\n📍 Endereço local • 📞 Telefone', '— Mercado Local · Edição {{cidade}}', '#ffebee', '#c62828', 1),
+                ('promotion', '🔥 PROMOÇÃO DE HOJE — em {{cidade}}', E'[Estabelecimento]: [Oferta] por R$ [valor]\\n✅ Válido hoje em {{cidade}}', '— Mercado Local', '#fff3e0', '#e65100', 2),
+                ('events', '🎉 O QUE FAZER HOJE EM {{cidade}}', E'[Evento] às 21h • [Local]\\n📍 Ponto de referência', '— Mercado Local · Edição {{cidade}}', '#e8f5e9', '#2e7d32', 3),
+                ('system', '🌐 UM SISTEMA, VÁRIAS CIDADES', 'O Mercado Local reconhece sua cidade pelo CEP e mostra sempre o que está acontecendo perto de você.', 'Seja bem-vindo ao seu lugar. Edição: {{cidade}} Conecta 📍🤝🌐', '#e3f2fd', '#1565c0', 4)
+            ON CONFLICT (slide_key) DO NOTHING;
+        `).catch(e => console.error('Erro ao criar slides iniciais do carrossel:', e.message));
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS home_city_slides (
+                id SERIAL PRIMARY KEY,
+                slide_key VARCHAR(80) NOT NULL REFERENCES home_seed_slides(slide_key) ON DELETE CASCADE,
+                city TEXT NOT NULL,
+                state VARCHAR(2) NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL DEFAULT '',
+                attribution TEXT DEFAULT '',
+                background_color VARCHAR(7) NOT NULL DEFAULT '#ffebee',
+                border_color VARCHAR(7) NOT NULL DEFAULT '#c62828',
+                is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        `).catch(e => console.error('Erro ao criar edições locais do carrossel:', e.message));
+
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS events (
+                id SERIAL PRIMARY KEY,
+                store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                category VARCHAR(40) NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                event_date DATE NOT NULL,
+                start_time TIME NOT NULL,
+                end_time TIME,
+                venue TEXT NOT NULL,
+                admission_type VARCHAR(20) NOT NULL DEFAULT 'free',
+                admission_price NUMERIC(10,2),
+                highlight TEXT DEFAULT '',
+                image_url TEXT DEFAULT '',
+                repeat_weekly BOOLEAN NOT NULL DEFAULT FALSE,
+                status VARCHAR(20) NOT NULL DEFAULT 'pending',
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT events_status_check CHECK (status IN ('pending','approved','rejected','cancelled')),
+                CONSTRAINT events_admission_check CHECK (admission_type IN ('free','paid'))
+            );
+            CREATE INDEX IF NOT EXISTS events_city_status_date_idx ON events (status, event_date);
+            CREATE INDEX IF NOT EXISTS events_store_id_idx ON events (store_id);
+        `).catch(e => console.error('Erro ao criar tabela de eventos:', e.message));
+
         
         await pool.query(`
             CREATE TABLE IF NOT EXISTS leads (
@@ -244,14 +308,25 @@ async function initializeDatabase() {
 // Endpoint: GET /api/store/:id
 app.get('/api/store/:id', async (req, res) => {
     const { id } = req.params;
+    const { city, state } = req.query;
+    const merchantView = req.query.merchant === '1';
+    if (!merchantView && (!city || !String(city).trim() || !state || !String(state).trim())) {
+        return res.status(400).json({ error: 'CUSTOMER_CITY_REQUIRED' });
+    }
     try {
         const client = await pool.connect();
-        const result = await client.query('SELECT id, name, logo_url, banner_url, cep, city, state, street, number, neighborhood, poster_message, phone, whatsapp_clicks, external_url, opening_hours FROM stores WHERE id = $1', [id]);
+        const result = merchantView
+            ? await client.query('SELECT id, name, logo_url, banner_url, cep, city, state, street, number, neighborhood, poster_message, phone, whatsapp_clicks, external_url, opening_hours FROM stores WHERE id = $1', [id])
+            : await client.query(
+                `SELECT id, name, logo_url, banner_url, cep, city, state, street, number, neighborhood, poster_message, phone, whatsapp_clicks, external_url, opening_hours
+                 FROM stores WHERE id = $1 AND unaccent(lower(city)) = unaccent(lower($2)) AND lower(state) = lower($3)`,
+                [id, String(city).trim(), String(state).trim()]
+            );
         client.release();
         if (result.rows.length > 0) {
             res.json(result.rows[0]);
         } else {
-            res.status(404).json({ error: 'Loja não encontrada' });
+            res.status(404).json({ error: 'STORE_NOT_IN_CUSTOMER_CITY' });
         }
     } catch (e) {
         console.error(e);
@@ -996,7 +1071,208 @@ app.get('/api/prices/cheapest', async (req, res) => {
     }
 });
 
+// Agenda pública: retorna eventos aprovados somente da cidade/UF informadas pelo CEP.
+app.get('/api/events', async (req, res) => {
+    const { city, state, category, search } = req.query;
+    if (!city || !String(city).trim() || !state || !String(state).trim()) {
+        return res.status(400).json({ error: 'CUSTOMER_CITY_REQUIRED' });
+    }
+    try {
+        const params = [String(city).trim(), String(state).trim()];
+        let filters = '';
+        if (category) {
+            params.push(category);
+            filters += ` AND e.category = $${params.length}`;
+        }
+        if (search) {
+            params.push(`%${String(search).trim()}%`);
+            filters += ` AND (e.title ILIKE $${params.length} OR e.description ILIKE $${params.length} OR e.venue ILIKE $${params.length} OR e.store_name ILIKE $${params.length})`;
+        }
+        const result = await pool.query(
+            `WITH dated_events AS (
+                SELECT e.*, s.name AS store_name, s.phone AS store_phone, s.city, s.state,
+                       s.street AS store_street, s.number AS store_number, s.neighborhood AS store_neighborhood,
+                       CASE WHEN e.repeat_weekly AND e.event_date < ((CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date)
+                            THEN e.event_date + (CEIL((((CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date - e.event_date)::numeric) / 7) * 7)::integer
+                            ELSE e.event_date END AS next_event_date
+                FROM events e JOIN stores s ON s.id = e.store_id
+                WHERE e.status = 'approved'
+                  AND (s.is_blocked IS NULL OR s.is_blocked = FALSE)
+                  AND unaccent(lower(s.city)) = unaccent(lower($1))
+                  AND lower(s.state) = lower($2)
+            )
+            SELECT e.id, e.store_id, e.title, e.category, e.description,
+                   e.next_event_date AS event_date, e.start_time, e.end_time, e.venue,
+                   e.admission_type, e.admission_price, e.highlight, e.image_url,
+                   e.repeat_weekly, e.store_name, e.store_phone, e.city, e.state,
+                   e.store_street, e.store_number, e.store_neighborhood
+            FROM dated_events e
+            WHERE e.next_event_date >= ((CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo')::date) ${filters}
+            ORDER BY e.next_event_date, e.start_time
+            LIMIT 100`,
+            params
+        );
+        res.json(result.rows);
+    } catch (e) {
+        console.error(e);
+        res.status(500).json({ error: e.message });
+    }
+});
+
+app.get('/api/admin/events', async (req, res) => {
+    const status = req.query.status || 'pending';
+    try {
+        const result = await pool.query(
+            `SELECT e.*, s.name AS store_name, s.city, s.state FROM events e JOIN stores s ON s.id = e.store_id
+             WHERE ($1 = 'all' OR e.status = $1)
+             ORDER BY CASE e.status WHEN 'pending' THEN 0 ELSE 1 END, e.event_date, e.created_at DESC`,
+            [status]
+        );
+        res.json(result.rows);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/admin/events', async (req, res) => {
+    const { store_id, title, category, description, event_date, start_time, end_time, venue, admission_type, admission_price, highlight, image_url, repeat_weekly } = req.body;
+    const validCategories = ['music','party','fair','food','sports','community'];
+    if (!store_id || !String(title || '').trim() || !validCategories.includes(category) || !event_date || !start_time || !String(venue || '').trim()) {
+        return res.status(400).json({ error: 'Informe loja, nome, categoria, data, horário e local do evento.' });
+    }
+    const localToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(event_date)) || String(event_date) < localToday) {
+        return res.status(400).json({ error: 'A data do evento precisa ser hoje ou uma data futura.' });
+    }
+    if (admission_type === 'paid' && (!Number.isFinite(Number(admission_price)) || Number(admission_price) < 0)) {
+        return res.status(400).json({ error: 'Informe um valor válido para a entrada.' });
+    }
+    try {
+        const store = await pool.query('SELECT id, city, state FROM stores WHERE id = $1 AND (is_blocked IS NULL OR is_blocked = FALSE)', [store_id]);
+        if (!store.rows.length || !store.rows[0].city || !store.rows[0].state) {
+            return res.status(400).json({ error: 'A loja precisa ter cidade e UF cadastradas antes de publicar eventos.' });
+        }
+        const result = await pool.query(
+            `INSERT INTO events (store_id, title, category, description, event_date, start_time, end_time, venue, admission_type, admission_price, highlight, image_url, repeat_weekly, status)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'approved') RETURNING id, status`,
+            [store_id, String(title).trim(), category, String(description || ''), event_date, start_time, end_time || null, String(venue).trim(), admission_type === 'paid' ? 'paid' : 'free', admission_type === 'paid' && admission_price ? admission_price : null, String(highlight || ''), String(image_url || ''), Boolean(repeat_weekly)]
+        );
+        res.status(201).json({ ...result.rows[0], city: store.rows[0].city, state: store.rows[0].state });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.patch('/api/admin/events/:id/status', async (req, res) => {
+    const { status } = req.body;
+    if (!['approved','rejected','cancelled'].includes(status)) return res.status(400).json({ error: 'STATUS_INVALID' });
+    try {
+        const result = await pool.query('UPDATE events SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING id, status', [status, req.params.id]);
+        if (!result.rows.length) return res.status(404).json({ error: 'EVENT_NOT_FOUND' });
+        res.json(result.rows[0]);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // Banners API
+app.get('/api/home-slides', async (req, res) => {
+    try {
+        const { city, state } = req.query;
+        const result = city && state
+            ? await pool.query(
+                `SELECT s.id, s.slide_key,
+                        COALESCE(c.title, s.title) AS title,
+                        COALESCE(c.body, s.body) AS body,
+                        COALESCE(c.attribution, s.attribution) AS attribution,
+                        COALESCE(c.background_color, s.background_color) AS background_color,
+                        COALESCE(c.border_color, s.border_color) AS border_color,
+                        s.position
+                 FROM home_seed_slides s
+                 LEFT JOIN home_city_slides c
+                   ON c.slide_key = s.slide_key
+                  AND unaccent(lower(c.city)) = unaccent(lower($1))
+                  AND lower(c.state) = lower($2)
+                 WHERE COALESCE(c.is_active, s.is_active) = TRUE
+                 ORDER BY s.position, s.id`,
+                [String(city).trim(), String(state).trim()]
+            )
+            : await pool.query('SELECT id, slide_key, title, body, attribution, background_color, border_color, position FROM home_seed_slides WHERE is_active = TRUE ORDER BY position, id');
+        res.json(result.rows);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/admin/home-slides', async (req, res) => {
+    try {
+        const [slides, cityOverrides] = await Promise.all([
+            pool.query('SELECT id, slide_key, title, body, attribution, background_color, border_color, position, is_active FROM home_seed_slides ORDER BY position, id'),
+            pool.query('SELECT id, slide_key, city, state, title, body, attribution, background_color, border_color, is_active FROM home_city_slides ORDER BY city, state, slide_key')
+        ]);
+        res.json({ slides: slides.rows, cityOverrides: cityOverrides.rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/admin/home-slides/cities', async (req, res) => {
+    const { slide_key, city, state, title, body, attribution, background_color, border_color, is_active } = req.body;
+    const hexColor = /^#[0-9a-fA-F]{6}$/;
+    if (!slide_key || !String(city || '').trim() || !String(state || '').trim() || !String(title || '').trim() || !hexColor.test(background_color) || !hexColor.test(border_color)) {
+        return res.status(400).json({ error: 'Bloco, cidade, UF, título e cores válidas são obrigatórios.' });
+    }
+    try {
+        const existing = await pool.query(
+            'SELECT id FROM home_city_slides WHERE slide_key = $1 AND unaccent(lower(city)) = unaccent(lower($2)) AND lower(state) = lower($3) LIMIT 1',
+            [slide_key, String(city).trim(), String(state).trim()]
+        );
+        const values = [slide_key, String(city).trim(), String(state).trim().toUpperCase(), String(title).trim(), String(body || ''), String(attribution || ''), background_color, border_color, Boolean(is_active)];
+        const result = existing.rows.length
+            ? await pool.query(
+                `UPDATE home_city_slides SET city = $2, state = $3, title = $4, body = $5, attribution = $6, background_color = $7, border_color = $8, is_active = $9 WHERE id = $10 RETURNING *`,
+                [values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8], existing.rows[0].id]
+            )
+            : await pool.query(
+                `INSERT INTO home_city_slides (slide_key, city, state, title, body, attribution, background_color, border_color, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+                values
+            );
+        res.json(result.rows[0]);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.put('/api/admin/home-slides/cities/:id', async (req, res) => {
+    const { city, state, title, body, attribution, background_color, border_color, is_active } = req.body;
+    const hexColor = /^#[0-9a-fA-F]{6}$/;
+    if (!String(city || '').trim() || !String(state || '').trim() || !String(title || '').trim() || !hexColor.test(background_color) || !hexColor.test(border_color)) {
+        return res.status(400).json({ error: 'Cidade, UF, título e cores válidas são obrigatórios.' });
+    }
+    try {
+        const result = await pool.query(
+            `UPDATE home_city_slides SET city = $1, state = $2, title = $3, body = $4, attribution = $5, background_color = $6, border_color = $7, is_active = $8 WHERE id = $9 RETURNING *`,
+            [String(city).trim(), String(state).trim().toUpperCase(), String(title).trim(), String(body || ''), String(attribution || ''), background_color, border_color, Boolean(is_active), req.params.id]
+        );
+        if (!result.rows.length) return res.status(404).json({ error: 'Edição local não encontrada.' });
+        res.json(result.rows[0]);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/admin/home-slides/cities/:id', async (req, res) => {
+    try {
+        await pool.query('DELETE FROM home_city_slides WHERE id = $1', [req.params.id]);
+        res.json({ success: true });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.put('/api/admin/home-slides/:id', async (req, res) => {
+    const { title, body, attribution, background_color, border_color, is_active } = req.body;
+    const hexColor = /^#[0-9a-fA-F]{6}$/;
+    if (!String(title || '').trim() || !hexColor.test(background_color) || !hexColor.test(border_color)) {
+        return res.status(400).json({ error: 'Título e cores hexadecimais válidas são obrigatórios.' });
+    }
+    try {
+        const result = await pool.query(
+            `UPDATE home_seed_slides
+             SET title = $1, body = $2, attribution = $3, background_color = $4, border_color = $5, is_active = $6
+             WHERE id = $7
+             RETURNING id, slide_key, title, body, attribution, background_color, border_color, position, is_active`,
+            [String(title).trim(), String(body || ''), String(attribution || ''), background_color, border_color, Boolean(is_active), req.params.id]
+        );
+        if (!result.rows.length) return res.status(404).json({ error: 'Bloco do carrossel não encontrado.' });
+        res.json(result.rows[0]);
+    } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.get('/api/banners', async (req, res) => {
     try {
         const result = await pool.query('SELECT * FROM global_banners WHERE is_active = TRUE ORDER BY id DESC');

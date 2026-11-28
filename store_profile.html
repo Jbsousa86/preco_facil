@@ -191,6 +191,16 @@
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
         }
 
+        .store-location-line { margin: 8px 0 0; color: var(--text-muted); font-size: .92rem; }
+        .store-info-panel, .store-hours-panel, .store-promos-panel, .related-stores-panel { margin: 16px 0; padding: 20px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; box-shadow: var(--card-shadow); }
+        .store-info-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+        .store-info-actions a, .store-quick-actions a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px; border-radius: 10px; background: #eff6ff; color: #1d4ed8; font-weight: 700; text-decoration: none; }
+        .store-hours-copy { white-space: pre-line; color: var(--text-muted); line-height: 1.7; }
+        .store-promo-list, .related-store-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 12px; }
+        .store-promo-card, .related-store-card { padding: 14px; border: 1px solid #e2e8f0; border-radius: 12px; color: inherit; text-decoration: none; }
+        .store-promo-card strong, .related-store-card strong { display: block; margin-bottom: 6px; }
+        .store-quick-actions { display: none; }
+
         /* Search & Categories */
         .search-nav-container {
             position: sticky;
@@ -279,9 +289,13 @@
 
         @media (max-width: 480px) {
             .products-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 12px;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 6px;
             }
+            .product-card { padding: .5rem; min-width: 0; }
+            .product-card img { height: 82px; }
+            .product-card h3, .product-card h4 { font-size: .82rem; overflow-wrap: anywhere; }
+            .product-card button { padding: 7px 4px; font-size: .75rem; }
         }
 
         /* Product Card - Marketplace Style */
@@ -809,6 +823,36 @@
                 height: 300px;
             }
         }
+
+        @media (max-width: 700px) {
+            body { padding-bottom: 148px; }
+            .store-quick-actions { position: fixed; z-index: 1100; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 18px #0f172a1a; }
+            .store-quick-actions a { padding: 12px 6px; font-size: .82rem; }
+            .floating-cart-bar { bottom: 74px; }
+        }
+
+        @media (max-width: 420px) {
+            .app-header { padding: 10px 12px; gap: 8px; }
+            .header-store-info { min-width: 0; flex: 1; }
+            .header-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .store-hero { height: 220px; }
+            .store-quick-actions { gap: 5px; padding-right: 8px; padding-left: 8px; }
+            .store-quick-actions a { font-size: .72rem; padding: 11px 3px; overflow-wrap: anywhere; }
+            .products-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+            .product-card { padding: .45rem; min-width: 0; }
+            .product-card img { height: 72px; }
+            .product-card h3, .product-card h4 { font-size: .76rem; overflow-wrap: anywhere; }
+            .product-card button { padding: 6px 3px; font-size: .7rem; }
+            .modal-overlay { padding: 10px; }
+            .modal-content { max-height: calc(100dvh - 20px); overflow-y: auto; }
+        }
+
+        @media (min-width: 421px) and (max-width: 700px) {
+            .products-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+            .product-card { padding: .65rem; min-width: 0; }
+            .product-card img { height: 96px; }
+            .product-card button { padding: 8px 5px; font-size: .82rem; }
+        }
     </style>
 </head>
 
@@ -849,6 +893,7 @@
                     <h1 id="store-name-title" style="margin:0 0 8px; font-size:1.75rem; font-weight:700; color: var(--text-main);">Carregando...</h1>
                     <div id="store-address" class="store-meta"
                         style="justify-content: flex-start; color: var(--text-muted); font-size: 0.9rem; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;"></div>
+                    <div id="store-location-line" class="store-location-line"></div>
                     <div id="store-phone-meta" class="store-meta"
                         style="justify-content: flex-start; color: var(--text-muted); font-size: 0.9rem; display: flex; align-items: center; gap: 6px;"></div>
                     <button id="store-whatsapp-btn" onclick="contactStoreWhatsApp()" style="display: none; background: #25D366; color: white; padding: 6px 14px; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 0.85rem; margin-top: 10px; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(37, 211, 102, 0.2); width: fit-content; border: none; cursor: pointer;">
@@ -856,18 +901,33 @@
                     </button>
                 </div>
                 <div class="store-badges-container" style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
-                    <div style="display: flex; align-items: center; gap: 6px; background: #fffbeb; color: #b45309; padding: 6px 12px; border-radius: 12px; font-weight: 700; font-size: 0.85rem; border: 1px solid #fef3c7;">
-                        <span>⭐</span> <span id="store-rating-val">5.0</span> <span style="color:#d97706; font-weight:500; font-size:0.75rem;">(100+ avaliações)</span>
-                    </div>
-                    <div style="display: flex; gap: 6px;">
-                        <span style="background: #ecfdf5; color: #047857; padding: 4px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; border: 1px solid #d1fae5;">⚡ Entrega Rápida</span>
-                        <span style="background: #eff6ff; color: #1d4ed8; padding: 4px 10px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; border: 1px solid #dbeafe;">🛡️ Compra Segura</span>
+                    <div id="store-rating-badge" style="display: none; align-items: center; gap: 6px; background: #fffbeb; color: #b45309; padding: 6px 12px; border-radius: 12px; font-weight: 700; font-size: 0.85rem; border: 1px solid #fef3c7;">
+                        <span>⭐</span> <span id="store-rating-val"></span>
                     </div>
                 </div>
             </div>
-            <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #f1f5f9; display: flex; justify-content: flex-start; align-items: center;">
-                <span class="status-badge" style="background: var(--success); color: white; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; display: inline-block;">🟢 Aberto agora</span>
-            </div>
+        </section>
+
+        <section class="store-info-panel" aria-labelledby="store-info-title">
+            <h2 id="store-info-title" style="margin:0; font-size:1.15rem;">📍 Localização e contato</h2>
+            <div id="store-full-address" class="store-location-line">Endereço não informado</div>
+            <div id="store-hours-summary" class="store-location-line"></div>
+            <div class="store-info-actions" id="store-info-actions"></div>
+        </section>
+
+        <section id="store-hours-panel" class="store-hours-panel" style="display:none;">
+            <h2 style="margin:0 0 10px; font-size:1.15rem;">⏰ Horário de funcionamento</h2>
+            <div id="store-hours-copy" class="store-hours-copy"></div>
+        </section>
+
+        <section id="store-events-panel" class="store-promos-panel" style="display:none;">
+            <h2 style="margin:0 0 12px;font-size:1.15rem;">📅 Próximos eventos desta loja</h2>
+            <div id="store-events-list" class="store-promo-list"></div>
+        </section>
+
+        <section id="store-promos-panel" class="store-promos-panel" style="display:none;">
+            <h2 style="margin:0 0 12px; font-size:1.15rem;">🔥 Promoções e destaques</h2>
+            <div id="store-promo-list" class="store-promo-list"></div>
         </section>
 
         <nav class="search-nav-container">
@@ -895,7 +955,19 @@
                     Mais</button>
             </div>
         </section>
+
+        <section id="related-stores-panel" class="related-stores-panel" style="display:none;">
+            <h2 id="related-stores-title" style="margin:0 0 12px; font-size:1.15rem;">🏪 Mais estabelecimentos</h2>
+            <div id="related-store-list" class="related-store-list"></div>
+            <p style="margin:14px 0 0;"><a id="all-city-stores-link" href="index.html#parceiros" style="color:#2563eb; font-weight:700;">Ver todos os parceiros →</a></p>
+        </section>
     </main>
+
+    <nav class="store-quick-actions" id="store-quick-actions" aria-label="Ações rápidas">
+        <a id="quick-whatsapp" href="#" onclick="contactStoreWhatsApp(); return false;">💬 Mensagem</a>
+        <a id="quick-call" href="#">📞 Ligar</a>
+        <a id="quick-map" href="#" target="_blank" rel="noopener noreferrer">📍 Como chegar</a>
+    </nav>
 
     <!-- Floating Cart Bar -->
     <div id="floating-cart-bar" class="floating-cart-bar" onclick="openCart()">
@@ -1045,6 +1117,11 @@
 
         async function init() {
             try {
+                const customerLocation = getCustomerLocation();
+                if (!customerLocation || !customerLocation.city || !customerLocation.state) {
+                    showStoreAccessMessage('Escolha sua cidade pelo CEP para ver os estabelecimentos disponíveis na sua região.');
+                    return;
+                }
                 const tempCart = localStorage.getItem('preco_facil_temp_cart');
                 if (tempCart) {
                     try {
@@ -1089,14 +1166,24 @@
                 }
             } catch (err) {
                 console.error(err);
-                document.getElementById('loading-overlay').innerHTML = 'Erro ao carregar loja.';
+                showStoreAccessMessage(err.message || 'Erro ao carregar loja.');
             }
         }
 
         async function fetchStoreInfo() {
-            const res = await fetch(`${API_BASE_URL}/api/store/${storeId}`);
-            if (!res.ok) throw new Error('Store not found');
+            const customerLocation = getCustomerLocation();
+            const locationParams = new URLSearchParams({ city: customerLocation.city });
+            if (customerLocation.state) locationParams.set('state', customerLocation.state);
+            const res = await fetch(`${API_BASE_URL}/api/store/${storeId}?${locationParams.toString()}`);
+            if (res.status === 404) {
+                const error = new Error('Esta loja não está disponível para a cidade selecionada pelo CEP.');
+                error.code = 'STORE_NOT_IN_CUSTOMER_CITY';
+                throw error;
+            }
+            if (!res.ok) throw new Error('Não foi possível validar a cidade desta loja.');
             storeData = await res.json();
+            fetchRelatedStores();
+            fetchStoreEvents();
 
             document.getElementById('store-name-title').innerText = storeData.name;
             document.getElementById('header-store-name').innerText = storeData.name;
@@ -1124,8 +1211,70 @@
                 document.getElementById('store-banner').src = getFullUrl(storeData.banner_url);
             }
 
+            const cityParts = [storeData.neighborhood, storeData.city, storeData.state].filter(Boolean);
+            const cityLine = cityParts.join(', ');
+            const locationLine = document.getElementById('store-location-line');
+            if (locationLine && cityLine) locationLine.textContent = `🏷️ ${cityLine}`;
+
+            const addressParts = [storeData.street, storeData.number, storeData.neighborhood, storeData.city, storeData.state].filter(Boolean);
+            const fullAddress = addressParts.join(', ');
+            const fullAddressEl = document.getElementById('store-full-address');
+            if (fullAddressEl) fullAddressEl.textContent = fullAddress ? `📍 ${fullAddress}` : 'Endereço não informado';
+
+            const infoActions = document.getElementById('store-info-actions');
+            const mapUrl = fullAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}` : '';
+            if (infoActions) {
+                infoActions.innerHTML = '';
+                if (storeData.external_url && String(storeData.external_url).trim()) {
+                    const externalLink = String(storeData.external_url).trim();
+                    const storeLink = document.createElement('a');
+                    storeLink.href = /^https?:\/\//i.test(externalLink) ? externalLink : `https://${externalLink}`;
+                    storeLink.target = '_blank';
+                    storeLink.rel = 'noopener noreferrer';
+                    storeLink.textContent = `🌐 Acessar página externa de ${storeData.name}`;
+                    infoActions.appendChild(storeLink);
+                }
+                if (mapUrl) {
+                    const mapLink = document.createElement('a');
+                    mapLink.href = mapUrl;
+                    mapLink.target = '_blank';
+                    mapLink.rel = 'noopener noreferrer';
+                    mapLink.textContent = '🗺️ Abrir no Google Maps';
+                    infoActions.appendChild(mapLink);
+                }
+                if (storeData.phone) {
+                    const callLink = document.createElement('a');
+                    callLink.href = `tel:${String(storeData.phone).replace(/[^+\d]/g, '')}`;
+                    callLink.textContent = `📞 Ligar ${storeData.phone}`;
+                    infoActions.appendChild(callLink);
+                }
+            }
+            const quickMap = document.getElementById('quick-map');
+            if (quickMap && mapUrl) quickMap.href = mapUrl;
+            const quickCall = document.getElementById('quick-call');
+            if (quickCall && storeData.phone) quickCall.href = `tel:${String(storeData.phone).replace(/[^+\d]/g, '')}`;
+            const quickWhatsapp = document.getElementById('quick-whatsapp');
+            if (quickWhatsapp && !storeData.phone) quickWhatsapp.style.display = 'none';
+
+            const rating = Number(storeData.rating);
+            if (Number.isFinite(rating) && rating > 0) {
+                document.getElementById('store-rating-val').textContent = rating.toFixed(1);
+                document.getElementById('store-rating-badge').style.display = 'inline-flex';
+            }
+
+            if (storeData.opening_hours) {
+                const hoursText = String(storeData.opening_hours).trim();
+                const hoursPanel = document.getElementById('store-hours-panel');
+                const hoursCopy = document.getElementById('store-hours-copy');
+                if (hoursCopy && hoursPanel && hoursText) {
+                    hoursCopy.textContent = hoursText;
+                    hoursPanel.style.display = 'block';
+                    document.getElementById('store-hours-summary').textContent = '⏰ Horários informados pela loja';
+                }
+            }
+
             if (storeData.street) {
-                document.getElementById('store-address').innerHTML = `📍 ${storeData.street}, ${storeData.number || ''}`;
+                document.getElementById('store-address').textContent = `📍 ${[storeData.street, storeData.number].filter(Boolean).join(', ')}`;
             }
 
             if (storeData.phone) {
@@ -1135,6 +1284,20 @@
             }
         }
 
+        function getCustomerLocation() {
+            try {
+                const location = JSON.parse(localStorage.getItem('customer_location'));
+                return location && location.city && location.state ? location : null;
+            } catch (error) {
+                return null;
+            }
+        }
+
+        function showStoreAccessMessage(message) {
+            const overlay = document.getElementById('loading-overlay');
+            overlay.innerHTML = `<div style="max-width:440px;padding:28px;text-align:center;color:#334155;"><div style="font-size:2.5rem;">📍</div><h2 style="margin:10px 0;">Escolha sua cidade</h2><p>${message}</p><a href="index.html" style="display:inline-block;margin-top:12px;padding:12px 18px;border-radius:10px;background:#2563eb;color:white;font-weight:700;text-decoration:none;">Informar CEP</a></div>`;
+        }
+
         async function fetchProducts() {
             const res = await fetch(`${API_BASE_URL}/api/merchant/products?store_id=${storeId}&page=1&limit=1000`);
             allProducts = await res.json();
@@ -1142,6 +1305,8 @@
             // Extract categories
             const cats = [...new Set(allProducts.map(p => p.category))].filter(Boolean).sort();
             const hasHighlighted = allProducts.some(p => p.is_highlighted === true || p.is_highlighted === "true");
+
+            renderStorePromotions();
             
             categories = ['Todos'];
             if (hasHighlighted) {
@@ -1152,6 +1317,72 @@
             renderCategories();
 
             filterProducts();
+        }
+
+        async function fetchStoreEvents() {
+            if (!storeData || !storeData.city || !storeData.state) return;
+            try {
+                const params = new URLSearchParams({ city: storeData.city, state: storeData.state });
+                const response = await fetch(`${API_BASE_URL}/api/events?${params.toString()}`);
+                if (!response.ok) return;
+                const events = (await response.json()).filter(event => String(event.store_id) === String(storeId)).slice(0, 4);
+                if (!events.length) return;
+                document.getElementById('store-events-list').innerHTML = events.map(event => {
+                    const eventDate = new Date(`${String(event.event_date).slice(0,10)}T00:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' });
+                    const detailLink = `index.html#agenda-event-${encodeURIComponent(event.id)}`;
+                    return `<a class="store-promo-card" href="${detailLink}"><strong>📅 ${escapeStoreText(event.title)}</strong><div>${escapeStoreText(eventDate)} • ${escapeStoreText(String(event.start_time).slice(0,5))}</div>${event.highlight ? `<small>${escapeStoreText(event.highlight)}</small>` : ''}<span style="display:block;margin-top:8px;color:#2563eb;font-weight:700;">Ver detalhes na agenda →</span></a>`;
+                }).join('');
+                document.getElementById('store-events-panel').style.display = 'block';
+            } catch (error) {
+                console.error('Erro ao carregar os eventos da loja:', error);
+            }
+        }
+
+        function renderStorePromotions() {
+            const now = new Date();
+            const promos = allProducts.filter(product => product.promo_price && (!product.promo_expires_at || new Date(product.promo_expires_at) > now));
+            const panel = document.getElementById('store-promos-panel');
+            const list = document.getElementById('store-promo-list');
+            if (!panel || !list || promos.length === 0) return;
+
+            panel.style.display = 'block';
+            list.innerHTML = promos.slice(0, 6).map(product => {
+                const oldPrice = Number(product.price);
+                const promoPrice = Number(product.promo_price);
+                const savings = Number.isFinite(oldPrice - promoPrice) ? oldPrice - promoPrice : 0;
+                const expires = product.promo_expires_at ? new Date(product.promo_expires_at).toLocaleDateString('pt-BR') : '';
+                return `<article class="store-promo-card"><strong>🔥 ${escapeStoreText(product.name)}</strong><div>De <s>R$ ${oldPrice.toFixed(2).replace('.', ',')}</s> por <b style="color:#059669;">R$ ${promoPrice.toFixed(2).replace('.', ',')}</b></div>${savings > 0 ? `<small>✅ Economize R$ ${savings.toFixed(2).replace('.', ',')}</small>` : ''}${expires ? `<small style="display:block;color:#64748b;margin-top:4px;">Válido até ${expires}</small>` : ''}</article>`;
+            }).join('');
+        }
+
+        function escapeStoreText(value) {
+            return String(value || '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+        }
+
+        async function fetchRelatedStores() {
+            if (!storeData || !storeData.city) return;
+            try {
+                const params = new URLSearchParams({ city: storeData.city });
+                if (storeData.state) params.set('state', storeData.state);
+                const response = await fetch(`${API_BASE_URL}/api/stores?${params.toString()}`);
+                if (!response.ok) return;
+                const stores = await response.json();
+                const others = stores.filter(store => String(store.id) !== String(storeId)).slice(0, 4);
+                if (!others.length) return;
+
+                const panel = document.getElementById('related-stores-panel');
+                const list = document.getElementById('related-store-list');
+                document.getElementById('related-stores-title').textContent = `🏪 Mais estabelecimentos em ${storeData.city}`;
+                document.getElementById('all-city-stores-link').href = 'index.html#parceiros';
+                list.innerHTML = others.map(store => {
+                    const logo = store.logo_url ? getFullUrl(store.logo_url) : '';
+                    const neighborhood = store.neighborhood ? ` • ${escapeStoreText(store.neighborhood)}` : '';
+                    return `<a class="related-store-card" href="store_profile.html?id=${encodeURIComponent(store.id)}">${logo ? `<img src="${escapeStoreText(logo)}" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:10px;vertical-align:middle;margin-right:8px;">` : ''}<strong style="display:inline;">${escapeStoreText(store.name)}</strong><div style="margin-top:8px;color:#64748b;">${escapeStoreText(store.city || storeData.city)}${neighborhood}</div><span style="display:block;margin-top:8px;color:#2563eb;font-weight:700;">Ver página →</span></a>`;
+                }).join('');
+                panel.style.display = 'block';
+            } catch (error) {
+                console.error('Erro ao carregar outros estabelecimentos:', error);
+            }
         }
 
         function renderCategories() {
@@ -1216,9 +1447,6 @@
                 // Cálculo de desconto dinâmico
                 const discountPct = isPromo ? Math.round((1 - (p.promo_price / p.price)) * 100) : 0;
                 
-                // Mock de avaliações consistente por ID
-                const ratingMock = (4.4 + (p.id % 7) * 0.1).toFixed(1);
-
                 return `
                     <div class="product-card" data-id="${p.id}" onclick="openProductDetails(${p.id})">
                         <div class="product-image-container" style="position: relative;">
@@ -1230,7 +1458,6 @@
                                  </div>`
                             }
                             ${isPromo ? `<div class="promo-pill">-${discountPct}% OFF</div>` : ''}
-                            <div class="product-rating-badge">⭐ ${ratingMock}</div>
                         </div>
                         <div class="product-content">
                             <span class="product-category">${p.category || 'Geral'}</span>

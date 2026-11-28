@@ -217,6 +217,18 @@
             width: 100%;
             margin-top: 8px;
         }
+
+        @media (max-width: 520px) {
+            .header { padding: 12px 44px; }
+            .back-btn { left: 10px; }
+            .hero-banner { height: clamp(140px, 42vw, 200px); }
+            .store-info { padding: 18px 14px; margin-top: -48px; }
+            .store-name { font-size: 1.5rem; overflow-wrap: anywhere; }
+            .store-desc { font-size: .95rem; }
+            .modal-overlay { padding: 12px; }
+            .modal-card { padding: 24px 18px; border-radius: 18px; }
+            .input-group input, .submit-btn { min-height: 48px; }
+        }
     </style>
 </head>
 <body>
@@ -300,7 +312,20 @@
             }
 
             try {
-                const res = await fetch(`${API_URL}/api/store/${storeId}`);
+                let customerLocation = null;
+                try { customerLocation = JSON.parse(localStorage.getItem('customer_location')); } catch (e) {}
+                if (!customerLocation || !customerLocation.city || !customerLocation.state) {
+                    document.getElementById('content').innerHTML = '<div style="padding:32px;text-align:center;"><h2>Escolha sua cidade</h2><p>Informe seu CEP para ver estabelecimentos da sua região.</p><a href="index.html">Voltar e informar CEP</a></div>';
+                    document.getElementById('content').style.display = 'block';
+                    return;
+                }
+                const locationParams = new URLSearchParams({ city: customerLocation.city });
+                if (customerLocation.state) locationParams.set('state', customerLocation.state);
+                const res = await fetch(`${API_URL}/api/store/${storeId}?${locationParams.toString()}`);
+                if (res.status === 404) {
+                    document.getElementById('content').innerHTML = '<div style="padding:32px;text-align:center;"><h2>Estabelecimento fora da cidade selecionada</h2><p>Escolha outro CEP para encontrar lojas da sua região.</p><a href="index.html">Voltar e mudar CEP</a></div>';
+                    return;
+                }
                 if (!res.ok) throw new Error('Loja não encontrada');
                 currentStore = await res.json();
 

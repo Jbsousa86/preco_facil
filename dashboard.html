@@ -277,13 +277,36 @@
         }
 
         @media (max-width: 640px) {
+            header { padding: 12px 14px; gap: 10px; }
+            .header-title { font-size: 1rem; }
+            .header-logo { height: 34px; }
+            main { padding: 1rem 12px; }
+            .stats-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+            .stat-card { padding: 1rem; min-width: 0; }
+            .form-row-2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
+            .card { padding: 1rem; }
+            .dashboard-grid, .dashboard-grid > *, .card, .products-grid, .product-item { min-width: 0; }
             .products-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 12px;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 8px;
             }
+            .product-item { min-width: 0; }
+            .product-item h3, .product-item h4 { font-size: .82rem; overflow-wrap: anywhere; }
+            .product-img-wrapper { height: 88px; }
+            .product-actions button { padding: 7px 4px; font-size: .72rem; }
             .product-actions {
                 flex-direction: column;
             }
+            .product-item button, .product-actions button { max-width: 100%; white-space: normal; }
+            .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        }
+
+        @media (max-width: 360px) {
+            .products-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+            .product-item { padding: 4px; }
+            .product-img-wrapper { height: 68px; }
+            .product-actions button { font-size: .65rem; }
+            .user-menu { gap: 8px; }
         }
 
         .product-item {
@@ -473,8 +496,7 @@
                     </div>
                 </div>
             </div>
-
-            <div class="dashboard-grid">
+<div class="dashboard-grid">
                 <!-- Sidebar Form -->
                 <aside>
                     <div class="card">
@@ -847,7 +869,7 @@
             
             try {
                 // Fetch stats about hits and stores
-                const storeRes = await fetch(`${API_BASE_URL}/api/store/${storeId}`);
+                const storeRes = await fetch(`${API_BASE_URL}/api/store/${storeId}?merchant=1`);
                 const storeInfo = await storeRes.json();
                 window.globalStoreInfo = storeInfo;
                 if (storeInfo.logo_url) localStorage.setItem('store_logo', storeInfo.logo_url);
@@ -1402,7 +1424,6 @@
                 btn.disabled = false;
             }
         }
-
         loadProducts();
         
         // DESINSTALAÇÃO AGRESSIVA DE QUALQUER CACHE ANTIGO E LIMPEZA DE CACHE STORAGE
