@@ -62,8 +62,8 @@ function createVapidToken(endpoint) {
 }
 
 function encryptPushPayload(subscription, payload) {
-    const clientPublicKey = fromBase64Url(subscription.keys.p256dh);
-    const authSecret = fromBase64Url(subscription.keys.auth);
+    const clientPublicKey = fromBase64Url(subscription.p256dh || subscription.keys?.p256dh || '');
+    const authSecret = fromBase64Url(subscription.auth || subscription.keys?.auth || '');
     if (clientPublicKey.length !== 65 || authSecret.length < 16) throw new Error('Chaves push inválidas.');
 
     const serverECDH = crypto.createECDH('prime256v1');
