@@ -55,6 +55,8 @@ self.addEventListener('push', event => {
         badge: '/assets/pwa-icon.svg',
         tag: payload.tag || 'mercado-local-notification',
         renotify: Boolean(payload.renotify),
+        vibrate: [200, 100, 200],
+        sound: '/assets/notification.mp3',
         data: { url: payload.url || '/' }
     };
     event.waitUntil(self.registration.showNotification(title, options));
