@@ -243,7 +243,7 @@ function renderResults(data) {
                     const isPromo = p.promo_price && new Date(p.promo_expires_at) > new Date();
                     const finalPrice = isPromo ? p.promo_price : p.price;
                     return `
-                    <div onclick="window.location.href='store_profile.html?id=${p.store_id}'" style="background:#fff; padding:10px; border-radius:12px; cursor:pointer; border:1px solid #f1f5f9; transition: transform 0.2s; display: flex; flex-direction: column; gap: 6px; position: relative;">
+                    <div onclick="goToStore(${p.store_id})" style="background:#fff; padding:10px; border-radius:12px; cursor:pointer; border:1px solid #f1f5f9; transition: transform 0.2s; display: flex; flex-direction: column; gap: 6px; position: relative;">
                         <div style="width:100%; height:90px; background:#f1f5f9; border-radius:8px; overflow:hidden; position:relative;">
                             ${p.image_url ? `<img src="${getFullUrl(p.image_url)}" style="width:100%; height:100%; object-fit:cover;">` : '<div style="display:flex; align-items:center; justify-content:center; height:100%; color:#cbd5e1;">📦</div>'}
                             ${isPromo ? `<div class="ac-offer-badge" style="position:absolute; top:4px; right:4px; background:var(--primary); color:#fff; font-size:0.55rem; padding:2px 6px; border-radius:4px; font-weight:800;">OFERTA</div>` : ''}
@@ -273,7 +273,7 @@ function renderResults(data) {
                 const isPromo = p.promo_price && new Date(p.promo_expires_at) > new Date();
                 const finalPrice = isPromo ? p.promo_price : p.price;
                 return `
-                <div onclick="window.location.href='store_profile.html?id=${p.store_id}'" style="background:#fff; padding:10px; border-radius:12px; cursor:pointer; border:1px solid #f1f5f9; display: flex; flex-direction: column; gap: 6px;">
+                <div onclick="goToStore(${p.store_id})" style="background:#fff; padding:10px; border-radius:12px; cursor:pointer; border:1px solid #f1f5f9; display: flex; flex-direction: column; gap: 6px;">
                     <div style="width:100%; height:80px; background:#f1f5f9; border-radius:8px; overflow:hidden; position:relative;">
                         ${p.image_url ? `<img src="${getFullUrl(p.image_url)}" style="width:100%; height:100%; object-fit:cover;">` : '<div style="display:flex; align-items:center; justify-content:center; height:100%; color:#cbd5e1;">📦</div>'}
                         ${isPromo ? `<div class="ac-offer-badge" style="position:absolute; top:4px; right:4px; background:var(--primary); color:#fff; font-size:0.55rem; padding:2px 6px; border-radius:4px; font-weight:800;">OFERTA</div>` : ''}
@@ -377,6 +377,38 @@ async function loadTrendingOffers() {
     } catch (e) { console.error(e); }
 }
 
+// Helper to ensure a location (CEP) is set before navigating to a store
+function ensureLocation(targetStoreId) {
+    return new Promise(resolve => {
+        if (getCustomerLocation()) {
+            // Location already set, proceed directly
+            resolve();
+            return;
+        }
+        // Store pending navigation target
+        localStorage.setItem('pendingStoreId', targetStoreId);
+        // Open the location modal for the user to enter CEP
+        openLocationModal();
+        // Poll for location being saved
+        const checkInterval = setInterval(() => {
+            if (getCustomerLocation()) {
+                clearInterval(checkInterval);
+                const pending = localStorage.getItem('pendingStoreId');
+                if (pending) {
+                    localStorage.removeItem('pendingStoreId');
+                    window.location.href = `store_profile.html?id=${pending}`;
+                }
+                resolve();
+            }
+        }, 500);
+    });
+}
+
+// Wrapper to navigate to a store, ensures location first
+function goToStore(storeId) {
+    ensureLocation(storeId);
+}
+
 // Global Init
 document.addEventListener('DOMContentLoaded', () => {
     updateLocationButton();
@@ -406,7 +438,7 @@ async function loadCheapest() {
                     const isPromo = p.promo_price && new Date(p.promo_expires_at) > new Date();
                     const finalPrice = isPromo ? p.promo_price : p.price;
                     return `
-                    <div onclick="window.location.href='store_profile.html?id=${p.store_id}'" style="background:#fff; padding:8px; border-radius:12px; border:1px solid #e2e8f0; cursor:pointer; text-align:center; display: flex; flex-direction: column; gap: 4px; position:relative;">
+                    <div onclick="goToStore(${p.store_id})" style="background:#fff; padding:8px; border-radius:12px; border:1px solid #e2e8f0; cursor:pointer; text-align:center; display: flex; flex-direction: column; gap: 4px; position:relative;">
                         <div style="width: 100%; height: 90px; background: #f1f5f9; border-radius: 8px; overflow: hidden; margin-bottom: 4px; position:relative;">
                             ${p.image_url ? `<img src="${getFullUrl(p.image_url)}" style="width:100%; height:100%; object-fit:cover;">` : '<div style="display:flex; align-items:center; justify-content:center; height:100%; color:#94a3b8; font-size:1.5rem;">📦</div>'}
                             ${isPromo ? `<div class="ac-offer-badge" style="position:absolute; top:4px; right:4px; background:var(--primary); color:#fff; font-size:0.55rem; line-height:1.2; padding:2px 5px; border-radius:4px; font-weight:800; z-index:1;">OFERTA 🔥</div>` : ''}
