@@ -406,7 +406,10 @@ function ensureLocation(targetStoreId) {
 
 // Wrapper to navigate to a store, ensures location first
 function goToStore(storeId) {
-    ensureLocation(storeId);
+    // Garante que a localização esteja definida e, em seguida, redireciona para a página da loja
+    ensureLocation(storeId).then(() => {
+        window.location.href = `store_profile.html?id=${storeId}`;
+    });
 }
 
 // Global Init
