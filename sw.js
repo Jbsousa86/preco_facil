@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mercado-local-v119';
+const CACHE_NAME = 'mercado-local-v120';
 const FILES_TO_CACHE = [
     '/', '/index.html', '/assets/style.css', '/assets/app.js',
-    '/manifest.json', '/assets/pwa-icon.svg', '/assets/push-banner.svg'
+    '/manifest.json', '/assets/pwa-icon.svg', '/assets/push-icon.svg', '/assets/push-banner.svg'
 ];
 
 self.addEventListener('install', event => {
@@ -51,8 +51,8 @@ self.addEventListener('push', event => {
     const title = payload.title || 'Mercado Local';
     const options = {
         body: payload.body || 'Conectando você ao que é nosso. Há uma novidade na sua cidade.',
-        icon: '/assets/pwa-icon.svg',
-        badge: '/assets/pwa-icon.svg',
+        icon: '/assets/push-icon.svg',
+        badge: '/assets/push-icon.svg',
         image: '/assets/push-banner.svg',
         lang: 'pt-BR',
         tag: payload.tag || 'mercado-local-notification',
