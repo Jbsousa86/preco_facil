@@ -116,14 +116,33 @@ async function sendCityPush(pool, { city, state, allCities = false, notification
         params.push(String(city || '').trim(), String(state || '').trim());
         audience = `unaccent(lower(city)) = unaccent(lower($1)) AND lower(state) = lower($2)`;
     }
-    const subscriptions = await pool.query(`SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE ${audience}`, params);
+    const subscriptions = await pool.query(`SELECT id, endpoint, p256dh, auth, city, state FROM push_subscriptions WHERE ${audience}`, params);
     let sent = 0;
     let failed = 0;
     let removed = 0;
     const failures = [];
     await Promise.all(subscriptions.rows.map(async subscription => {
         try {
-            const response = await sendWebPush(subscription, notification);
+            let recipientNotification = notification;
+            if (notification.platformBrand) {
+                recipientNotification = {
+                    ...notification,
+                    title: 'Mercado Local',
+                    icon: '/api/notification-brand.svg?all_cities=1',
+                    badge: '/api/notification-brand.svg?all_cities=1',
+                    image: '/api/notification-event-banner.svg?all_cities=1'
+                };
+            } else if (notification.cityBrand) {
+                const eventCity = String(notification.cityBrand.city || city || '').trim();
+                recipientNotification = {
+                    ...notification,
+                    title: eventCity ? `${eventCity} Conecta` : 'Mercado Local',
+                    icon: `/api/notification-brand.svg?city=${encodeURIComponent(eventCity)}&all_cities=0`,
+                    badge: `/api/notification-brand.svg?city=${encodeURIComponent(eventCity)}&all_cities=0`,
+                    image: `/api/notification-event-banner.svg?city=${encodeURIComponent(eventCity)}&all_cities=0`
+                };
+            }
+            const response = await sendWebPush(subscription, recipientNotification);
             if (response.status === 404 || response.status === 410) {
                 await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [subscription.id]);
                 removed++;
