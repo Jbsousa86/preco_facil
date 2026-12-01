@@ -137,8 +137,11 @@ async function sendCityPush(pool, { city, state, allCities = false, notification
                 body: recipientBody,
                 icon: '/assets/push-icon.svg',
                 badge: '/assets/push-icon.svg',
-                image: '/assets/push-banner.svg'
+                source: String(notification.source || 'Mercado Local').trim().slice(0, 60)
             };
+            if (String(notification.image || '').trim()) {
+                recipientNotification.image = String(notification.image).trim();
+            }
             const response = await sendWebPush(subscription, recipientNotification);
             if (response.status === 404 || response.status === 410) {
                 await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [subscription.id]);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mercado-local-v123';
+const CACHE_NAME = 'mercado-local-v126';
 const FILES_TO_CACHE = [
     '/', '/index.html', '/assets/style.css', '/assets/app.js',
     '/manifest.json', '/assets/pwa-icon.svg', '/assets/push-icon.svg', '/assets/push-banner.svg'
@@ -49,14 +49,10 @@ self.addEventListener('push', event => {
     let payload = {};
     try { payload = event.data ? event.data.json() : {}; } catch (error) {}
     const title = payload.title || 'Mercado Local';
-    const icon = payload.icon ? new URL(payload.icon, self.location.origin).href : '/assets/push-icon.svg';
-    const badge = payload.badge ? new URL(payload.badge, self.location.origin).href : '/assets/push-icon.svg';
-    const image = payload.image ? new URL(payload.image, self.location.origin).href : '/assets/push-banner.svg';
     const options = {
         body: payload.body || 'Conectando você ao que é nosso. Há uma novidade na sua cidade.',
-        icon,
-        badge,
-        image,
+        icon: payload.icon ? new URL(payload.icon, self.location.origin).href : '/assets/push-icon.svg',
+        badge: payload.badge ? new URL(payload.badge, self.location.origin).href : '/assets/push-icon.svg',
         lang: 'pt-BR',
         tag: payload.tag || 'mercado-local-notification',
         renotify: Boolean(payload.renotify),
@@ -64,6 +60,7 @@ self.addEventListener('push', event => {
         sound: '/assets/notification.mp3',
         data: { url: payload.url || '/' }
     };
+    if (payload.image) options.image = new URL(payload.image, self.location.origin).href;
     event.waitUntil(self.registration.showNotification(title, options));
 });
 

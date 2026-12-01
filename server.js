@@ -457,19 +457,21 @@ function resolvePromoExpiration(promoPrice, rawExpiration) {
         : new Date(Date.now() + 24 * 60 * 60 * 1000);
 }
 
-async function notifyProductPromotion(storeId, productId, name, promoPrice, promoExpires) {
+async function notifyProductPromotion(storeId, productId, name, promoPrice, promoExpires, imageUrl = '') {
     if (promoPrice === null || !promoExpires || promoExpires <= new Date()) return;
     try {
-        const storeLocation = await pool.query('SELECT city, state FROM stores WHERE id = $1', [storeId]);
+        const storeLocation = await pool.query('SELECT name, city, state FROM stores WHERE id = $1', [storeId]);
         if (!storeLocation.rows.length) return;
-        const { city, state } = storeLocation.rows[0];
+        const { name: storeName, city, state } = storeLocation.rows[0];
         await sendCityPush(pool, {
             city, state,
             notification: {
                 title: `🔥 Promoção relâmpago em ${city}`,
                 body: `${name}: R$ ${Number(promoPrice).toFixed(2).replace('.', ',')}`,
                 url: `/store_profile.html?id=${encodeURIComponent(storeId)}`,
-                tag: `promo-${storeId}-${productId}`
+                tag: `promo-${storeId}-${productId}`,
+                image: String(imageUrl || '').trim(),
+                source: storeName || 'Mercado Local'
             }
         });
     } catch (pushError) {
@@ -546,7 +548,7 @@ app.post('/api/products', async (req, res) => {
         await client.query(upsertPriceQuery, [store_id, productId, finalPrice, image_url, finalPromoPrice, promoExpires, req.body.is_highlighted || false]);
 
         await client.query('COMMIT');
-        await notifyProductPromotion(store_id, productId, name, finalPromoPrice, promoExpires);
+        await notifyProductPromotion(store_id, productId, name, finalPromoPrice, promoExpires, image_url);
         res.status(201).json({ success: true, message: 'Produto salvo com sucesso!' });
 
     } catch (e) {
@@ -642,7 +644,7 @@ app.put('/api/products/:productId', async (req, res) => {
 
         await client.query('COMMIT');
         transactionStarted = false;
-        await notifyProductPromotion(storeId, updatedProductId, name, finalPromoPrice, promoExpires);
+        await notifyProductPromotion(storeId, updatedProductId, name, finalPromoPrice, promoExpires, image_url);
         return res.json({ success: true, message: 'Produto atualizado com sucesso!' });
     } catch (error) {
         if (client && transactionStarted) await client.query('ROLLBACK');
@@ -1058,7 +1060,7 @@ app.delete('/api/notifications/subscribe', async (req, res) => {
 app.use('/api/admin', requireAdminSecret);
 
 app.post('/api/admin/notifications', async (req, res) => {
-    const { title, body, cep, all_cities, store_id } = req.body || {};
+    const { title, body, cep, all_cities, store_id, image_url } = req.body || {};
     const allCities = all_cities === true;
     const cleanTitle = String(title || '').trim();
     const cleanBody = String(body || '').trim();
@@ -1076,14 +1078,15 @@ app.post('/api/admin/notifications', async (req, res) => {
         let state = null;
         let targetUrl = '/';
         let tag = `admin-${Date.now()}`;
+        let store = null;
 
         if (parsedStoreId) {
             const storeResult = await pool.query(
-                'SELECT id, name, city, state, external_url, is_blocked FROM stores WHERE id = $1',
+                'SELECT id, name, city, state, external_url, banner_url, logo_url, is_blocked FROM stores WHERE id = $1',
                 [parsedStoreId]
             );
             if (!storeResult.rows.length) return res.status(404).json({ error: 'Loja não encontrada.' });
-            const store = storeResult.rows[0];
+            store = storeResult.rows[0];
             if (store.is_blocked) return res.status(400).json({ error: 'Esta loja está bloqueada.' });
             const rawExternal = store.external_url ? String(store.external_url).trim() : '';
             targetUrl = `/store_profile.html?id=${store.id}`;
@@ -1123,7 +1126,9 @@ app.post('/api/admin/notifications', async (req, res) => {
                 title: cleanTitle.slice(0, 100),
                 body: cleanBody.slice(0, 240),
                 url: targetUrl,
-                tag
+                tag,
+                image: String(image_url || (store ? (store.logo_url || store.banner_url) : '') || '').trim(),
+                source: store?.name || 'Mercado Local'
             }
         });
         if (!result.configured) return res.status(503).json({ error: 'Notificações push ainda não estão configuradas no servidor.' });
@@ -1523,9 +1528,8 @@ app.post('/api/admin/events', async (req, res) => {
                     body: `📅 ${String(title).trim()}`,
                     url: `/#agenda-event-${result.rows[0].id}`,
                     tag: `event-${result.rows[0].id}`,
-                    icon: '/assets/push-icon.svg',
-                    badge: '/assets/push-icon.svg',
-                    image: '/assets/push-banner.svg'
+                    image: String(image_url || '').trim(),
+                    source: 'Mercado Local'
                 }
             });
         } catch (pushError) { console.error('Evento publicado, mas não foi possível notificar:', pushError.message); }
