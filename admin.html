@@ -543,15 +543,23 @@
                     <label style="display:flex;align-items:center;gap:8px;"><input name="repeat_weekly" type="checkbox"> Repetir toda semana</label>
                     <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;"><button type="submit" class="btn-primary" style="width:auto;padding:0 20px;">Publicar na agenda geral</button><span id="admin-event-feedback" role="status" style="color:#64748b;"></span></div>
                 </form>
-                <form id="admin-push-form" onsubmit="sendAdminCityNotification(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:24px;padding:18px;border:1px solid #fde68a;border-radius:14px;background:#fffbeb;">
-                    <div style="grid-column:1/-1;"><h3 style="margin:0 0 4px;">🔔 Aviso para os clientes</h3><p style="margin:0;color:#64748b;">Informe o CEP para o sistema localizar os dispositivos inscritos naquela cidade. Também é possível enviar para todas.</p></div>
+
+                <div id="admin-events-list" style="display:grid;gap:14px;"><p>Carregando eventos...</p></div>
+            </div>
+        </section>
+
+        <section id="section-notificacoes" style="display:none;">
+            <div class="table-card" style="padding:24px;">
+                <h2 style="margin:0 0 8px;">🔔 Notificações livres</h2>
+                <p id="admin-push-config-status" role="status" style="margin:0 0 18px;color:#64748b;">Verificando configuração do serviço de notificações...</p>
+                <form id="admin-push-form" onsubmit="sendAdminCityNotification(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding:18px;border:1px solid #fde68a;border-radius:14px;background:#fffbeb;">
+                    <div style="grid-column:1/-1;"><h3 style="margin:0 0 4px;">Aviso para os clientes</h3><p style="margin:0;color:#64748b;">Informe o CEP para localizar os dispositivos inscritos naquela cidade, ou marque para enviar a todas as cidades.</p></div>
                     <label style="font-weight:700;">Título<input name="title" required maxlength="100" placeholder="Farmácia de plantão atualizada" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
                     <label style="font-weight:700;">Mensagem<input name="body" required maxlength="240" placeholder="Confira a farmácia de plantão de hoje." style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
                     <label style="font-weight:700;">CEP de destino<input name="cep" required inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="Ex.: 77330-000" oninput="this.value=this.value.replace(/[^0-9-]/g,'').slice(0,9)" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></label>
                     <label style="display:flex;align-items:center;gap:8px;font-weight:700;"><input name="all_cities" type="checkbox" onchange="syncAdminPushCity()"> Enviar para todas as cidades</label>
-                    <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;"><button type="submit" class="btn-primary" style="width:auto;padding:0 20px;background:#b45309;">Enviar aviso</button><span id="admin-push-feedback" role="status" style="color:#64748b;"></span></div>
+                    <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><button type="submit" class="btn-primary" style="width:auto;padding:0 20px;background:#b45309;">Enviar aviso</button><span id="admin-push-feedback" role="status" style="color:#64748b;"></span></div>
                 </form>
-                <div id="admin-events-list" style="display:grid;gap:14px;"><p>Carregando eventos...</p></div>
             </div>
         </section>
 
@@ -1315,12 +1323,31 @@
             return `${result.matched} inscrição(ões) encontrada(s) para ${destination}, mas o serviço recusou o envio.${details ? ` Resposta: ${details}` : ''} ${result.removed ? `${result.removed} inscrição(ões) vencida(s) foram removidas.` : ''}`;
         }
 
+        async function loadAdminPushStatus() {
+            const status = document.getElementById('admin-push-config-status');
+            status.textContent = 'Verificando configuração do serviço de notificações...';
+            try {
+                const response = await fetch(`${API_URL}/api/notifications/vapid-public-key`);
+                if (!response.ok) throw new Error('Não foi possível verificar a configuração do serviço.');
+                const config = await response.json();
+                status.textContent = config.enabled
+                    ? 'Serviço configurado. O envio alcança os dispositivos que ativaram alertas e estão inscritos no destino escolhido.'
+                    : 'Serviço não configurado: cadastre as chaves VAPID no ambiente do servidor para habilitar o envio.';
+                status.style.color = config.enabled ? '#166534' : '#b45309';
+            } catch (error) {
+                status.textContent = error.message || 'Não foi possível verificar a configuração do serviço.';
+                status.style.color = '#b91c1c';
+            }
+        }
+
         async function sendAdminCityNotification(event) {
             event.preventDefault();
             const form = event.currentTarget;
             const feedback = document.getElementById('admin-push-feedback');
+            const submit = form.querySelector('button[type="submit"]');
             const payload = Object.fromEntries(new FormData(form).entries());
             payload.all_cities = form.elements.all_cities.checked;
+            submit.disabled = true;
             feedback.textContent = 'Enviando aviso...';
             try {
                 const response = await fetchAdmin('api/admin/notifications', { method: 'POST', body: JSON.stringify(payload) });
@@ -1331,6 +1358,8 @@
                 syncAdminPushCity();
             } catch (error) {
                 feedback.textContent = error.message;
+            } finally {
+                submit.disabled = false;
             }
         }
 
@@ -1696,20 +1725,24 @@
                 'destaques': 'Curadoria de Destaques',
                 'seguranca': 'Segurança e Bloqueios',
                 'parceiros': 'Gestão de Parceiros Ext.',
-                'leads': 'Gestão de Leads & Clientes'
+                'leads': 'Gestão de Leads & Clientes',
+                'notificacoes': 'Notificações Livres'
             };
             document.getElementById('page-title').innerText = titles[section] || 'Painel Admin';
             document.getElementById('table-title').innerText = section === 'dashboard' ? 'Todos os Comerciantes' : section.toUpperCase();
 
             document.getElementById('kpi-section').style.display = section === 'dashboard' ? 'grid' : 'none';
             document.getElementById('top-stores-section').style.display = (section === 'dashboard' && document.getElementById('top-stores-list').innerHTML !== '') ? 'block' : 'none';
-            document.getElementById('section-table').style.display = (section === 'banners' || section === 'home-slides' || section === 'events' || section === 'parceiros' || section === 'leads') ? 'none' : 'block';
+            document.getElementById('section-table').style.display = (section === 'banners' || section === 'home-slides' || section === 'events' || section === 'parceiros' || section === 'leads' || section === 'notificacoes') ? 'none' : 'block';
             document.getElementById('section-banners').style.display = (section === 'banners') ? 'block' : 'none';
             document.getElementById('section-home-slides').style.display = (section === 'home-slides') ? 'block' : 'none';
             document.getElementById('section-events').style.display = (section === 'events') ? 'block' : 'none';
+            document.getElementById('section-notificacoes').style.display = (section === 'notificacoes') ? 'block' : 'none';
             document.getElementById('section-parceiros').style.display = (section === 'parceiros') ? 'block' : 'none';
             document.getElementById('section-leads').style.display = (section === 'leads') ? 'block' : 'none';
             document.getElementById('add-store-btn').style.display = (section === 'dashboard' || section === 'lojistas') ? 'block' : 'none';
+
+            if (window.innerWidth <= 1024) setSidebarOpen(false);
 
             if (section === 'leads') {
                 loadLeads();
@@ -1717,6 +1750,8 @@
                 loadHomeSeedSlidesAdmin();
             } else if (section === 'events') {
                 loadAdminEvents();
+            } else if (section === 'notificacoes') {
+                loadAdminPushStatus();
             } else {
                 renderStoresTable();
             }
@@ -2116,17 +2151,19 @@
         function openModal() { document.getElementById('new-store-modal').style.display = 'flex'; }
         function closeModal() { document.getElementById('new-store-modal').style.display = 'none'; }
 
-        function toggleSidebar() {
+        function setSidebarOpen(isOpen) {
             const sidebar = document.getElementById('sidebar');
             const overlay = document.getElementById('sidebar-overlay');
             const closeBtn = document.getElementById('close-menu-btn');
 
-            sidebar.classList.toggle('open');
-            overlay.classList.toggle('open');
+            sidebar.classList.toggle('open', isOpen);
+            overlay.classList.toggle('open', isOpen);
+            if (window.innerWidth <= 1024) closeBtn.style.display = isOpen ? 'block' : 'none';
+        }
 
-            if (window.innerWidth <= 1024) {
-                closeBtn.style.display = sidebar.classList.contains('open') ? 'block' : 'none';
-            }
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            setSidebarOpen(!sidebar.classList.contains('open'));
         }
 
         function logoutAdmin() {
