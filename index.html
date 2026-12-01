@@ -31,10 +31,6 @@
         /* Mercado Local home layout: styles are namespaced to avoid changing shared app components. */
         .ac-home-header { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 5%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.1); }
         .ac-brand-lockup { display: flex; flex-direction: row; align-items: center; gap: 8px; }
-        .ac-mobile-menu-toggle { display: none; padding: 9px 13px; border: 1px solid #dbe3ec; border-radius: 10px; background: #fff; color: #1e293b; font: inherit; font-weight: 700; cursor: pointer; }
-        .ac-mobile-controls { display: none; }
-        .ac-mobile-share-link { display: inline-flex; width: 42px; height: 42px; align-items: center; justify-content: center; border: 1px solid #dbe3ec; border-radius: 10px; background: #fff; color: #1e293b; font-size: 1.15rem; text-decoration: none; }
-        .ac-mobile-share-link:focus-visible { outline: 3px solid #2e7d32; outline-offset: 3px; }
         .ac-header-actions { display: contents; }
         .ac-header-tools { display: contents; }
         .ac-location-btn { display: flex; align-items: center; gap: 5px; max-width: 132px; padding: 8px 10px; border: 0; border-radius: 18px; background: #f1f5f9; color: var(--primary); font-size: .8rem; font-weight: 700; cursor: pointer; }
@@ -138,14 +134,9 @@
         @media (max-width: 760px) {
             .ac-home-header { flex-direction: row; flex-wrap: wrap; gap: 10px; text-align: left; padding: 10px 4%; }
             .ac-brand-lockup { flex-direction: column; align-items: flex-start; gap: 2px; }
-            .ac-mobile-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-            .ac-mobile-menu-toggle { display: inline-flex; align-items: center; gap: 7px; }
-            .ac-header-actions { display: none; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 14px; padding: 14px 4px 6px; border-top: 1px solid #e2e8f0; }
-            .ac-header-actions.is-open { display: flex; }
+            .ac-header-actions { display: flex; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 4px 0; border-top: 1px solid #e2e8f0; }
             .ac-header-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-            .ac-main-nav { width: 100%; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; margin: 0; }
-            .ac-main-nav a { padding: 11px 8px; border-bottom: 1px solid #f1f5f9; }
-            .ac-main-nav .ac-desktop-share-link { display: none; }
+            .ac-main-nav { display: none; }
             .ac-header-city { align-self: auto; }
             .ac-shortcuts { grid-template-columns: 1fr; }
             .ac-featured-partners { grid-template-columns: 1fr; }
@@ -563,6 +554,8 @@
             padding-bottom: env(safe-area-inset-bottom);
         }
 
+        .bottom-nav::-webkit-scrollbar { display: none; }
+
         .bottom-nav-item {
             display: flex;
             flex-direction: column;
@@ -584,16 +577,24 @@
             color: var(--primary);
         }
 
-        @media (max-width: 600px) {
+        @media (max-width: 760px) {
             .header-nav {
                 display: none !important;
             }
 
             .bottom-nav {
-                display: grid;
-                grid-template-columns: repeat(5, 1fr);
+                display: flex;
+                grid-template-columns: none;
+                overflow-x: auto;
+                overflow-y: hidden;
+                overscroll-behavior-x: contain;
+                scroll-snap-type: x proximity;
+                scrollbar-width: none;
+                -webkit-overflow-scrolling: touch;
             }
 
+            .bottom-nav-item { flex: 0 0 76px; scroll-snap-align: start; }
+            #bnav-share { flex-basis: 92px; }
             body {
                 padding-bottom: 80px;
             }
@@ -606,31 +607,12 @@
         }
     </style>
     <script>
-        function closeMobileHeaderMenu() {
-            const panel = document.getElementById('ac-header-actions');
-            const toggle = document.getElementById('ac-mobile-menu-toggle');
-            if (!panel || !toggle) return;
-            panel.classList.remove('is-open');
-            toggle.setAttribute('aria-expanded', 'false');
-            toggle.innerHTML = '☰ <span>Menu</span>';
-        }
-
-        function toggleMobileHeaderMenu() {
-            const panel = document.getElementById('ac-header-actions');
-            const toggle = document.getElementById('ac-mobile-menu-toggle');
-            if (!panel || !toggle) return;
-            const isOpen = panel.classList.toggle('is-open');
-            toggle.setAttribute('aria-expanded', String(isOpen));
-            toggle.innerHTML = isOpen ? '✕ <span>Fechar</span>' : '☰ <span>Menu</span>';
-        }
-
         function toggleMobileMenu() {
             const nav = document.getElementById('mobile-nav');
             nav.style.display = nav.style.display === 'flex' ? 'none' : 'flex';
         }
 
         function showView(mode) {
-            closeMobileHeaderMenu();
             const ids = ['ac-model-carousel', 'ac-model-shortcuts', 'comer', 'farmacias', 'ondeir', 'agenda-section', 'sobre', 'featured-partners-section', 'all-merchants-section', 'offers-section', 'results', 'initial-state', 'merchant-portal-section', 'cheapest-prices-section'];
             const classes = ['.search-card', '.hero-section'];
 
@@ -778,10 +760,6 @@
 <body>
     <header class="ac-home-header" id="page-top">
         <div class="ac-brand-lockup"><a class="ac-brand" href="#inicio" onclick="showView('home')">🛒 MERCADO LOCAL</a><span id="ac-brand-edition-name">Ananás</span></div>
-        <div class="ac-mobile-controls">
-            <a href="javascript:void(0)" class="ac-mobile-share-link" onclick="sharePlatform()" aria-label="Compartilhar Mercado Local" title="Compartilhar Mercado Local">🔗</a>
-            <button id="ac-mobile-menu-toggle" class="ac-mobile-menu-toggle" type="button" aria-controls="ac-header-actions" aria-expanded="false" onclick="toggleMobileHeaderMenu()">☰ <span>Menu</span></button>
-        </div>
         <div id="ac-header-actions" class="ac-header-actions">
             <nav class="ac-main-nav" aria-label="Navegação principal">
                 <a href="index.html" id="nav-home" onclick="showView('home')">Início</a>
@@ -819,6 +797,10 @@
         <a href="javascript:void(0)" id="nav-about" onclick="showView('about')" class="bottom-nav-item">
             <i>📃</i>
             <span>Sobre</span>
+        </a>
+        <a href="javascript:void(0)" id="bnav-share" onclick="sharePlatform()" class="bottom-nav-item" aria-label="Compartilhar Mercado Local">
+            <i aria-hidden="true">🔗</i>
+            <span>Compartilhar</span>
         </a>
     </nav>
 
