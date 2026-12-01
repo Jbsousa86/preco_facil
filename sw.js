@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mercado-local-v122';
+const CACHE_NAME = 'mercado-local-v123';
 const FILES_TO_CACHE = [
     '/', '/index.html', '/assets/style.css', '/assets/app.js',
     '/manifest.json', '/assets/pwa-icon.svg', '/assets/push-icon.svg', '/assets/push-banner.svg'

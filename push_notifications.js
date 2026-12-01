@@ -123,25 +123,22 @@ async function sendCityPush(pool, { city, state, allCities = false, notification
     const failures = [];
     await Promise.all(subscriptions.rows.map(async subscription => {
         try {
-            let recipientNotification = notification;
-            if (notification.platformBrand) {
-                recipientNotification = {
-                    ...notification,
-                    title: 'Mercado Local',
-                    icon: '/api/notification-brand.svg?all_cities=1',
-                    badge: '/api/notification-brand.svg?all_cities=1',
-                    image: '/api/notification-event-banner.svg?all_cities=1'
-                };
-            } else if (notification.cityBrand) {
-                const eventCity = String(notification.cityBrand.city || city || '').trim();
-                recipientNotification = {
-                    ...notification,
-                    title: eventCity ? `${eventCity} Conecta` : 'Mercado Local',
-                    icon: `/api/notification-brand.svg?city=${encodeURIComponent(eventCity)}&all_cities=0`,
-                    badge: `/api/notification-brand.svg?city=${encodeURIComponent(eventCity)}&all_cities=0`,
-                    image: `/api/notification-event-banner.svg?city=${encodeURIComponent(eventCity)}&all_cities=0`
-                };
-            }
+            const recipientCity = String(subscription.city || city || '').trim();
+            const recipientTitle = allCities
+                ? 'Mercado Local'
+                : (recipientCity ? `${recipientCity} Conecta` : 'Mercado Local');
+            const fullBody = String(notification.body || '').trim();
+            const recipientBody = fullBody.length > 140
+                ? `${fullBody.slice(0, 137).trimEnd()}...`
+                : fullBody;
+            const recipientNotification = {
+                ...notification,
+                title: recipientTitle,
+                body: recipientBody,
+                icon: '/assets/push-icon.svg',
+                badge: '/assets/push-icon.svg',
+                image: '/assets/push-banner.svg'
+            };
             const response = await sendWebPush(subscription, recipientNotification);
             if (response.status === 404 || response.status === 410) {
                 await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [subscription.id]);

@@ -25,63 +25,6 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-function escapeSvgText(value) {
-    return String(value || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&apos;');
-}
-
-function getNotificationBrand(city, allCities) {
-    const cleanCity = String(city || '').trim();
-    return allCities || !cleanCity ? 'Mercado Local' : `${cleanCity} Conecta`;
-}
-
-app.get('/api/notification-brand.svg', (req, res) => {
-    const brand = escapeSvgText(getNotificationBrand(req.query.city, req.query.all_cities === '1'));
-    res.set('Content-Type', 'image/svg+xml');
-    res.set('Cache-Control', 'public, max-age=3600');
-    res.send(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="${brand}">
-  <rect width="512" height="512" rx="112" fill="#388e3c"/>
-  <g transform="translate(256 250)">
-    <path d="M-12-142C-55-132-78-94-72-50" fill="none" stroke="#58a63c" stroke-width="18" stroke-linecap="round"/>
-    <path d="M-12-142C-12-101 12-78 58-62" fill="none" stroke="#58a63c" stroke-width="18" stroke-linecap="round"/>
-    <path d="M-12-142C-35-112-30-84 0-58" fill="none" stroke="#58a63c" stroke-width="18" stroke-linecap="round"/>
-    <path d="M-12-142C-2-106 42-88 82-92" fill="none" stroke="#58a63c" stroke-width="18" stroke-linecap="round"/>
-    <ellipse cx="0" cy="46" rx="118" ry="148" fill="#f6c453"/>
-    <path d="M-92-42l184 176M-118 20l236 90M-118 74l216-8M92-42l-184 176M118 20l-236 90M118 74l-216-8" fill="none" stroke="#8f6b25" stroke-width="18" stroke-linecap="round"/>
-  </g>
-  <rect x="26" y="402" width="460" height="78" rx="28" fill="#ffffff"/>
-  <text x="256" y="452" text-anchor="middle" font-family="Arial,sans-serif" font-size="${brand.length > 24 ? 27 : 34}" font-weight="700" fill="#2e7d32">${brand}</text>
-</svg>`);
-});
-
-app.get('/api/notification-event-banner.svg', (req, res) => {
-    const brand = escapeSvgText(getNotificationBrand(req.query.city, req.query.all_cities === '1'));
-    const platformEvent = req.query.all_cities === '1';
-    const subtitle = platformEvent ? 'Novidade da plataforma Mercado Local' : 'Evento municipal da sua cidade';
-    const footer = platformEvent ? 'Festas, feiras e novidades para todas as cidades' : 'Festa, feira e novidades perto de você';
-    res.set('Content-Type', 'image/svg+xml');
-    res.set('Cache-Control', 'public, max-age=3600');
-    res.send(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-label="${brand}">
-  <rect width="1200" height="480" rx="40" fill="#f8fafc"/>
-  <path d="M0 40a40 40 0 0 1 40-40h12v480H40a40 40 0 0 1-40-40z" fill="#388e3c"/>
-  <g transform="translate(257 240)">
-    <path d="M0-150C-68-122-86-66-72-24" fill="none" stroke="#58a63c" stroke-width="22" stroke-linecap="round"/>
-    <path d="M0-150C8-102 58-76 98-56" fill="none" stroke="#58a63c" stroke-width="22" stroke-linecap="round"/>
-    <path d="M0-150C-28-94-14-54 18-20" fill="none" stroke="#58a63c" stroke-width="22" stroke-linecap="round"/>
-    <ellipse cx="0" cy="55" rx="112" ry="142" fill="#f6c453"/>
-    <path d="M-92-38l184 186M-112 28l224 86M92-38l-184 186M112 28l-224 86" fill="none" stroke="#8f6b25" stroke-width="17" stroke-linecap="round"/>
-  </g>
-  <text x="500" y="205" fill="#388e3c" font-family="Arial,sans-serif" font-size="${brand.length > 24 ? 60 : 72}" font-weight="700">${brand}</text>
-  <text x="504" y="280" fill="#475569" font-family="Arial,sans-serif" font-size="38">${subtitle}</text>
-  <path d="M504 328h560" stroke="#dbe7dc" stroke-width="4" stroke-linecap="round"/>
-  <text x="504" y="382" fill="#64748b" font-family="Arial,sans-serif" font-size="30">${footer}</text>
-</svg>`);
-});
-
 app.get('/admin.html', (req, res) => {
     res.sendFile(path.join(__dirname, 'admin.html'));
 });
@@ -1580,18 +1523,9 @@ app.post('/api/admin/events', async (req, res) => {
                     body: `📅 ${String(title).trim()}`,
                     url: `/#agenda-event-${result.rows[0].id}`,
                     tag: `event-${result.rows[0].id}`,
-                    ...(appliesToAllCities
-                        ? { platformBrand: true }
-                        : { cityBrand: { city: eventCity } }),
-                    icon: appliesToAllCities
-                        ? '/api/notification-brand.svg?all_cities=1'
-                        : `/api/notification-brand.svg?city=${encodeURIComponent(eventCity || '')}&all_cities=0`,
-                    badge: appliesToAllCities
-                        ? '/api/notification-brand.svg?all_cities=1'
-                        : `/api/notification-brand.svg?city=${encodeURIComponent(eventCity || '')}&all_cities=0`,
-                    image: appliesToAllCities
-                        ? '/api/notification-event-banner.svg?all_cities=1'
-                        : `/api/notification-event-banner.svg?city=${encodeURIComponent(eventCity || '')}&all_cities=0`
+                    icon: '/assets/push-icon.svg',
+                    badge: '/assets/push-icon.svg',
+                    image: '/assets/push-banner.svg'
                 }
             });
         } catch (pushError) { console.error('Evento publicado, mas não foi possível notificar:', pushError.message); }
