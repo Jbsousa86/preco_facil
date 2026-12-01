@@ -376,18 +376,18 @@ main {
 /* Install App Button */
 .install-button {
     background: linear-gradient(135deg, #10b981, #059669);
-    color: white;
+    color: rgb(241, 234, 234);
     border: none;
     padding: 0.5rem 1rem;
     border-radius: 8px;
-    font-weight: 600;
+    font-weight: 300;
     cursor: pointer;
     display: none; /* Hidden by default */
     align-items: center;
     gap: 0.5rem;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
     transition: transform 0.2s, box-shadow 0.2s;
-    font-size: 0.9rem;
+    font-size: 0.7rem;
 }
 
 .install-button:hover {

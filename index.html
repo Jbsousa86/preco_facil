@@ -121,7 +121,7 @@
         .ac-footer-brand { margin: 0 0 8px; color: #fff; font-size: 1.2rem; }
         .ac-footer p { margin: 6px 0; color: #aaa; }
         .ac-footer h3 { margin: 0 0 10px; color: #f9a825; font-size: 1rem; }
-        .ac-footer-links { display: grid; grid-template-columns: 1fr; align-items: start; justify-items: start; gap: 9px; }
+        .ac-footer-links { display: grid; grid-template-columns: 1fr; align-items: start; justify-items: start; gap: 6px; }
         .ac-footer-links[aria-label="Links do rodapé"] { grid-template-columns: 1fr; }
         .ac-footer-links a, .ac-footer-links button { overflow-wrap: anywhere; }
         .ac-footer a, .ac-footer button { color: #edf5ee; text-decoration: none; }
@@ -564,7 +564,7 @@
             align-items: center;
             justify-content: center;
             text-decoration: none;
-            color: #64748b;
+            color: #8e9299;
             font-size: 0.7rem;
             font-weight: 600;
             gap: 4px;
@@ -772,7 +772,7 @@
 
 <body>
     <header class="ac-home-header" id="page-top">
-        <div class="ac-brand-lockup"><a class="ac-brand" href="#inicio" onclick="showView('home')">🌐 MERCADO LOCAL</a><span id="ac-brand-edition-name">Ananás Conecta </span></div>
+        <div class="ac-brand-lockup"><a class="ac-brand" href="#inicio" onclick="showView('home')">🛒 MERCADO LOCAL</a><span id="ac-brand-edition-name">Ananás</span></div>
         <button id="ac-mobile-menu-toggle" class="ac-mobile-menu-toggle" type="button" aria-controls="ac-header-actions" aria-expanded="false" onclick="toggleMobileHeaderMenu()">☰ <span>Menu</span></button>
         <div id="ac-header-actions" class="ac-header-actions">
             <nav class="ac-main-nav" aria-label="Navegação principal">
@@ -781,9 +781,10 @@
                 <a href="javascript:void(0)" id="nav-about" onclick="showView('about')">Sobre</a>
                 <a href="javascript:void(0)" id="nav-partners" onclick="showView('partners')">Parceiros</a>
                 <a href="perfil_cliente.html" id="nav-profile">Meu Perfil</a>
+                <a href="javascript:void(0)" onclick="sharePlatform()" class="bottom-nav-item"> <i>🔗</i></a>
             </nav>
             <div class="ac-header-tools">
-                <button id="city-notifications-btn" type="button" class="ac-notifications-btn" onclick="toggleCityNotifications()">🔔 Ativar alertas</button>
+                <button id="city-notifications-btn" type="button" class="ac-notifications-btn" onclick="toggleCityNotifications()">🔔 Alertas</button>
                 <span id="city-notifications-status" class="ac-notifications-status" role="status" aria-live="polite"></span>
                 <button type="button" class="ac-location-btn ac-header-city" onclick="openLocationModal()">Mudar Cidade</button>
             </div>
@@ -807,9 +808,9 @@
             <i>👤</i>
             <span>Perfil</span>
         </a>
-        <a href="javascript:void(0)" onclick="sharePlatform()" class="bottom-nav-item">
-            <i>📤</i>
-            <span>Divulgar</span>
+        <a href="javascript:void(0)" id="nav-about" onclick="showView('about')" class="bottom-nav-item">
+            <i>📃</i>
+            <span>Sobre</span>
         </a>
     </nav>
 
@@ -852,7 +853,7 @@
             <p class="ac-purpose-quote">Quando você acessa, identificamos sua cidade pelo <strong>CEP</strong> e mostramos automaticamente os estabelecimentos, promoções, farmácia de plantão e eventos mais próximos de você.</p>
             <p class="ac-purpose-quote">Não importa em qual cidade da região você está — sempre verá o que é seu. E se mudar de cidade? Basta informar seu novo endereço e o sistema se atualiza.</p>
             <p class="ac-purpose-quote">Feito por gente daqui, para gente daqui. Crescendo juntos, cidade por cidade.</p>
-            <p class="ac-purpose-credit">— <strong>Mercado Local</strong> 🌐 | <em>Edição atual: <span id="ac-about-edition">Ananás Conecta</span></em> 📍</p>
+            <p class="ac-purpose-credit">— <strong>Mercado Local</strong> 🛒 | <em>Edição atual: <span id="ac-about-edition">Ananás Conecta</span></em> 📍</p>
         </section>
 
         <section class="hero-section">
@@ -938,9 +939,9 @@
     <footer class="ac-footer">
         <div class="ac-footer-inner">
             <section>
-                <h2 class="ac-footer-brand">🌐 MERCADO LOCAL</h2>
-                <p>📍 Você está vendo: <strong id="ac-footer-edition">Ananás Conecta</strong></p>
+                <h2 class="ac-footer-brand">🛒 MERCADO LOCAL</h2>
                 <p>Conectando você ao que é nosso.</p>
+                <p> Você está vendo: <strong id="ac-footer-edition">Ananás Conecta</strong></p>
             </section>
             <section>
                 <h3>Contato</h3>
@@ -949,13 +950,13 @@
             <section class="ac-footer-links" aria-label="Links do rodapé">
                 <h3>Atalhos</h3>
                 <button id="install-btn" class="install-btn" type="button">📲 Instalar Mercado Local</button>
-                <button type="button" onclick="sharePlatform()">📤 Compartilhar Mercado Local</button>
-                <a href="login.html">Acessar painel do lojista</a>
-                <a href="admin.html" style="font-size:.75rem; color:#777;">Admin</a>
+                <!--<button type="button" onclick="sharePlatform()">🔗 Compartilhar Mercado Local</button> -->
+                <a href="login.html">Acessar painel do lojista</a> 
                 <a href="https://wa.me/5563992225774" target="_blank" rel="noopener noreferrer">Falar com um consultor</a>
+                <a href="admin.html" style="font-size:.75rem; color:#777;">Admin</a>
             </section>
         </div>
-        <div class="ac-footer-bottom">© <span id="ac-footer-year"></span> Mercado Local • Sistema de detecção por CEP<br>Feito com carinho por um estudante de Desenvolvimento de Sistemas<br><button type="button" onclick="window.scrollTo({top:0, behavior:'smooth'})" style="margin-top:16px; padding:10px 16px; border:1px solid #aaa; border-radius:8px; background:transparent; color:#fff; font:inherit; cursor:pointer;">↑ Voltar ao topo</button></div>
+        <div class="ac-footer-bottom">© <span id="ac-footer-year"></span> Mercado Local <br>Feito com carinho por um estudante de Desenvolvimento de Sistemas<br><button type="button" onclick="window.scrollTo({top:0, behavior:'smooth'})" style="margin-top:16px; padding:10px 16px; border:1px solid #aaa; border-radius:8px; background:transparent; color:#fff; font:inherit; cursor:pointer;">↑ Voltar ao topo</button></div>
     </footer>
 
     <div id="agenda-event-modal" class="ac-event-detail-modal" onclick="if(event.target===this) closeAgendaEvent()">

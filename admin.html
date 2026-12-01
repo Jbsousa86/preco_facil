@@ -56,6 +56,10 @@
         }
 
         .sidebar-header {
+            /* existing styles */
+        }
+        .sidebar-footer {
+            margin-top: auto;
             padding: 24px;
             display: flex;
             align-items: center;
@@ -408,6 +412,10 @@
             .nav-item { padding: 12px 18px; }
             .admin-title h1 { font-size: 1.25rem; }
         }
+
+        .sidebar-footer {
+            margin-top: auto;
+        }
     </style>
 </head>
 
@@ -456,13 +464,11 @@
             <div class="nav-item" onclick="showSection('parceiros', this)">🤝 Parceiros Ext.</div>
             <div id="nav-security" class="nav-item" onclick="showSection('seguranca', this)">🛡️ Segurança</div>
             <div id="nav-leads" class="nav-item" onclick="showSection('leads', this)">👥 Leads & Clientes</div>
-            <div class="nav-item" onclick="showSection('notificacoes', this)">🗨️ Notificações Livres</div>
-            <div class="nav-item" onclick="showSection('notificacoes', this)">🗨️ Notificações Livres</div>
+            <div id="nav-notificacoes" class="nav-item" onclick="showSection('notificacoes', this)">🗨️ Notificações Livres</div>
         </nav>
-        <div style="padding: 24px; border-top: 1px solid rgba(255,255,255,0.1);">
+        <div class="sidebar-footer" style="padding: 24px; border-top: 1px solid rgba(255,255,255,0.1);">
             <a href="index.html" class="nav-item" style="padding: 0;">⬅️ Ir para o Site</a>
-            <div onclick="logoutAdmin()" class="nav-item" style="padding: 0; margin-top: 16px; color: var(--danger);">🚪
-                Sair</div>
+            <div onclick="logoutAdmin()" class="nav-item" style="padding: 0; margin-top: 8px; color: var(--danger);">🚪 Sair</div>
         </div>
     </aside>
 
@@ -494,6 +500,8 @@
                 </div>
             </div>
         </section>
+        
+
 
         <section id="section-home-slides" style="display:none;">
             <div class="table-card">
@@ -511,6 +519,8 @@
                 </div>
             </div>
         </section>
+        
+
 
         <section id="section-events" style="display:none;">
             <div class="table-card">
@@ -543,10 +553,11 @@
                     <label style="display:flex;align-items:center;gap:8px;"><input name="repeat_weekly" type="checkbox"> Repetir toda semana</label>
                     <div style="grid-column:1/-1;display:flex;align-items:center;gap:12px;"><button type="submit" class="btn-primary" style="width:auto;padding:0 20px;">Publicar na agenda geral</button><span id="admin-event-feedback" role="status" style="color:#64748b;"></span></div>
                 </form>
-
                 <div id="admin-events-list" style="display:grid;gap:14px;"><p>Carregando eventos...</p></div>
             </div>
         </section>
+        
+
 
         <section id="section-notificacoes" style="display:none;">
             <div class="table-card" style="padding:24px;">
@@ -588,6 +599,8 @@
                 </div>
             </div>
         </section>
+        
+
 
         <!-- SEÇÃO: LEADS & CLIENTES -->
         <section id="section-leads" style="display:none;">
@@ -619,6 +632,8 @@
                 </div>
             </div>
         </section>
+        
+
 
         <!-- MODAL: HISTÓRICO DO LEAD -->
         <div id="lead-history-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center; padding:20px;">
@@ -916,6 +931,8 @@
                 <span id="stat-total-leads" class="kpi-value" style="color:var(--success);">0</span>
             </div>
         </section>
+        
+
 
         <!-- TOP LOJAS RANKING -->
         <section id="top-stores-section" class="table-card" style="display:none; margin-bottom:32px;">
@@ -926,6 +943,8 @@
                 <div id="top-stores-list" style="display:flex; flex-direction:column; gap:16px;"></div>
             </div>
         </section>
+        
+
 
         <section class="table-card" id="section-table">
             <div class="table-header">
@@ -949,6 +968,8 @@
                 </table>
             </div>
         </section>
+        
+
     </main>
 
     <script>
