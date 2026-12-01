@@ -168,16 +168,18 @@
             .ac-search .search-input { width: 0; min-width: 0; flex: 1 1 0; padding: 11px 12px; font-size: .95rem; }
             .ac-search .search-btn { flex: 0 0 auto; padding: 0 8px; font-size: .72rem; white-space: nowrap; }
             .ac-footer { padding: 24px 16px 16px; }
-            .ac-footer-inner { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
-            .ac-footer-inner > section:first-child { grid-column: 1 / -1; }
+            .ac-footer-inner { grid-template-columns: minmax(0,1fr); gap: 18px; }
+            .ac-footer-inner > section:first-child { grid-column: auto; }
+            .ac-footer-inner > section:not(:first-child) { padding-top: 16px; border-top: 1px solid #ffffff24; }
             .ac-footer-links[aria-label="Links do rodapé"] { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-            .ac-footer-links a, .ac-footer-links button { font-size: .9rem; }
-            .ac-footer-bottom { margin-top: 16px; font-size: .78rem; }
+            .ac-footer-links h3 { grid-column: 1 / -1; }
+            .ac-footer-links a, .ac-footer-links button { display: flex; min-height: 42px; align-items: center; padding: 8px 10px; border: 1px solid #ffffff24; border-radius: 8px; background: #ffffff0a; font-size: .9rem; line-height: 1.3; }
+            .ac-footer-bottom { margin-top: 16px; font-size: .78rem; text-align: center; }
+            .ac-footer-bottom > button { display: block; margin: 14px auto 0 !important; }
         }
         @media (max-width: 380px) {
             .ac-footer-inner { grid-template-columns: minmax(0,1fr); }
             .ac-footer-inner > section:first-child { grid-column: auto; }
-            .ac-footer-links[aria-label="Links do rodapé"] { grid-template-columns: minmax(0,1fr); }
         }
         @media (max-width: 600px) {
             .ac-search-product-grid { grid-template-columns: repeat(3, minmax(0,1fr)) !important; gap: 6px !important; }
@@ -806,7 +808,7 @@
                         <span id="header-city-label" class="ac-header-city-label" role="status">Ananás Conecta</span>
                         <span class="ac-header-slogan">Conectando você ao que é nosso.</span>
                     </div>
-                    <button id="clear-customer-location-btn" class="ac-header-reset-location" type="button" aria-label="Voltar à cidade padrão" onclick="clearCustomerLocation()" hidden>Padrão</button>
+                    <button id="clear-customer-location-btn" class="ac-header-reset-location" type="button" aria-label="Voltar à cidade padrão e ver as ofertas de Ananás" title="Voltar à cidade padrão para ver as ofertas de Ananás" onclick="clearCustomerLocation()" hidden>Ver ofertas de Ananás</button>
                 </form>
             </div>
         </div>
@@ -934,6 +936,13 @@
             </div>
         </section>
 
+        <section id="results" class="results-container">
+            <!-- Results injected here -->
+            <div id="initial-state" style="text-align: center; padding: 48px 0; color: #94a3b8;">
+                <p>Economize tempo e dinheiro comparando os preços dos mercados da sua região.</p>
+            </div>
+        </section>
+
         <section id="cheapest-prices-section" style="margin-bottom: 32px; display: none;">
             <h3 style="margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
                 <span>✨</span> As Melhores Ofertas
@@ -951,13 +960,6 @@
                 <!-- Offers injected here -->
             </div>
         </div>
-
-        <section id="results" class="results-container">
-            <!-- Results injected here -->
-            <div id="initial-state" style="text-align: center; padding: 48px 0; color: #94a3b8;">
-                <p>Economize tempo e dinheiro comparando os preços dos mercados da sua região.</p>
-            </div>
-        </section>
     </main>
 
     <footer class="ac-footer">
@@ -977,7 +979,7 @@
                 <!--<button type="button" onclick="sharePlatform()">🔗 Compartilhar Mercado Local</button> -->
                 <a href="login.html">Acessar painel do lojista</a> 
                 <a href="https://wa.me/5563992225774" target="_blank" rel="noopener noreferrer">Falar com um consultor</a>
-                <a href="admin.html" style="font-size:.75rem; color:#777;">Admin</a>
+                <a href="admin.html">Admin</a>
             </section>
         </div>
         <div class="ac-footer-bottom">© <span id="ac-footer-year"></span> Mercado Local <br>Feito com carinho por um estudante de Desenvolvimento de Sistemas<br><button type="button" onclick="window.scrollTo({top:0, behavior:'smooth'})" style="margin-top:16px; padding:10px 16px; border:1px solid #aaa; border-radius:8px; background:transparent; color:#fff; font:inherit; cursor:pointer;">↑ Voltar ao topo</button></div>
