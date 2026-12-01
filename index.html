@@ -31,10 +31,10 @@
         /* Mercado Local home layout: styles are namespaced to avoid changing shared app components. */
         .ac-home-header { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 5%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.1); }
         .ac-brand-lockup { display: flex; flex: 0 0 auto; align-items: center; }
-        .ac-header-actions { display: contents; }
-        .ac-header-tools { display: contents; }
-        .ac-header-location { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-        .ac-header-location input { width: 120px; padding: 8px 10px; border: 1px solid #dbe3ec; border-radius: 9px; font: inherit; }
+        .ac-header-actions { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; align-items: flex-end; gap: 10px; }
+        .ac-header-tools { display: flex; max-width: 100%; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+        .ac-header-location { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
+        .ac-header-location input { width: 200px; padding: 8px 10px; border: 1px solid #dbe3ec; border-radius: 9px; font: inherit; }
         .ac-header-location button[type="submit"] { padding: 8px 11px; border: 0; border-radius: 9px; background: #e8f5e9; color: #2e7d32; font: inherit; font-weight: 700; cursor: pointer; }
         .ac-header-city-label { color: #2e7d32; font-size: .82rem; font-weight: 700; }
         .ac-header-edition { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
@@ -54,8 +54,8 @@
         .ac-city-notification-actions button { padding: 10px 14px; border: 0; border-radius: 9px; font: inherit; font-weight: 700; cursor: pointer; }
         .ac-city-notification-confirm { background: #2e7d32; color: #fff; }
         .ac-city-notification-dismiss { background: #f1f5f9; color: #334155; }
-        .ac-main-nav { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; margin-left: auto; }
-        .ac-main-nav a { color: #333; font-size: .9rem; font-weight: 600; text-decoration: none; }
+        .ac-main-nav { display: flex; width: 100%; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; }
+        .ac-main-nav a { color: #333; font-size: .9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
         .ac-main-nav a:hover { color: #2e7d32; }
         .ac-main-nav a.active { color: #2e7d32; }
         .ac-featured-partners { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin: 22px 0; }
@@ -150,11 +150,12 @@
             .ac-brand-logo { width: 48px; height: 48px; flex-basis: 48px; }
             .ac-brand { gap: 8px; font-size: 1rem; }
             .ac-header-actions { display: flex; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 4px 0; border-top: 1px solid #e2e8f0; }
-            .ac-header-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+            .ac-header-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px; }
             .ac-notifications-btn { position: absolute; top: 10px; right: 4%; z-index: 2; }
             .ac-header-location { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; gap: 7px; }
             .ac-header-location input { width: 100%; min-width: 0; }
-            .ac-header-edition { grid-column: 1 / -1; }
+            .ac-header-edition { grid-column: 1; grid-row: 2; min-width: 0; }
+            .ac-header-reset-location { grid-column: 2; grid-row: 2; justify-self: end; align-self: center; padding: 3px 6px; border-radius: 7px; background: #f1f5f9; font-size: .66rem; text-decoration: none; white-space: nowrap; }
             .ac-main-nav { display: none; }
             .ac-shortcuts { grid-template-columns: 1fr; }
             .ac-featured-partners { grid-template-columns: 1fr; }
@@ -805,7 +806,7 @@
                         <span id="header-city-label" class="ac-header-city-label" role="status">Ananás Conecta</span>
                         <span class="ac-header-slogan">Conectando você ao que é nosso.</span>
                     </div>
-                    <button id="clear-customer-location-btn" class="ac-header-reset-location" type="button" onclick="clearCustomerLocation()" hidden> Cidade padrão</button>
+                    <button id="clear-customer-location-btn" class="ac-header-reset-location" type="button" aria-label="Voltar à cidade padrão" onclick="clearCustomerLocation()" hidden>Padrão</button>
                 </form>
             </div>
         </div>
