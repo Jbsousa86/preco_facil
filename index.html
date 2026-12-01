@@ -45,6 +45,15 @@
         .ac-notifications-btn { display: grid; width: 40px; height: 40px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #fff7ed; color: #b45309; font-size: 1.25rem; cursor: pointer; }
         .ac-notifications-btn.is-active { background: #dcfce7; color: #15803d; }
         .ac-notifications-status { max-width: 260px; color: #64748b; font-size: .78rem; }
+        .ac-city-notification-prompt { position: fixed; inset: 0; z-index: 9600; display: none; align-items: center; justify-content: center; padding: 18px; background: #0f172a99; }
+        .ac-city-notification-prompt:not([hidden]) { display: flex; }
+        .ac-city-notification-card { width: min(440px,100%); padding: 24px; border-radius: 16px; background: #fff; box-shadow: 0 20px 50px #0003; }
+        .ac-city-notification-card h2 { margin: 0 0 10px; color: #1e293b; font-size: 1.2rem; }
+        .ac-city-notification-card p { margin: 0; color: #475569; line-height: 1.6; }
+        .ac-city-notification-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+        .ac-city-notification-actions button { padding: 10px 14px; border: 0; border-radius: 9px; font: inherit; font-weight: 700; cursor: pointer; }
+        .ac-city-notification-confirm { background: #2e7d32; color: #fff; }
+        .ac-city-notification-dismiss { background: #f1f5f9; color: #334155; }
         .ac-main-nav { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; margin-left: auto; }
         .ac-main-nav a { color: #333; font-size: .9rem; font-weight: 600; text-decoration: none; }
         .ac-main-nav a:hover { color: #2e7d32; }
@@ -796,7 +805,7 @@
                         <span id="header-city-label" class="ac-header-city-label" role="status">Ananás Conecta</span>
                         <span class="ac-header-slogan">Conectando você ao que é nosso.</span>
                     </div>
-                    <button id="clear-customer-location-btn" class="ac-header-reset-location" type="button" onclick="clearCustomerLocation()" hidden>Usar cidade padrão</button>
+                    <button id="clear-customer-location-btn" class="ac-header-reset-location" type="button" onclick="clearCustomerLocation()" hidden> Cidade padrão</button>
                 </form>
             </div>
         </div>
@@ -977,7 +986,18 @@
         <article class="ac-event-detail-card"><button type="button" onclick="closeAgendaEvent()" aria-label="Fechar detalhes" style="float:right;border:0;background:none;font-size:1.5rem;cursor:pointer;">&times;</button><div id="agenda-event-detail"></div></article>
     </div>
 
-    <script src="assets/app.js?v=5.2"></script>
+    <div id="city-notification-prompt" class="ac-city-notification-prompt" hidden role="dialog" aria-modal="true" aria-labelledby="city-notification-prompt-title" aria-describedby="city-notification-prompt-message">
+        <section class="ac-city-notification-card">
+            <h2 id="city-notification-prompt-title">🔔 Quer receber notificações?</h2>
+            <p id="city-notification-prompt-message">Deseja receber notificações da cidade <strong id="city-notification-prompt-city"></strong>?</p>
+            <div class="ac-city-notification-actions">
+                <button type="button" class="ac-city-notification-dismiss" onclick="respondToCityNotificationsPrompt(false)">Agora não</button>
+                <button id="city-notification-prompt-confirm" type="button" class="ac-city-notification-confirm" onclick="respondToCityNotificationsPrompt(true)">Sim, ativar</button>
+            </div>
+        </section>
+    </div>
+
+    <script src="assets/app.js?v=5.3"></script>
     <script>
         // Local welcome carousel from the Mercado Local home model.
         document.getElementById('ac-footer-year').textContent = new Date().getFullYear();

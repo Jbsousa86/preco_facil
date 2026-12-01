@@ -433,23 +433,61 @@ app.post('/api/login', async (req, res) => {
 
 // Endpoint: GET /api/merchant/products?store_id=...
 // ROTA PARA SALVAR PRODUTO (Recebe JSON do Supabase)
+function normalizeProductName(name) {
+    return String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+}
+
+function cleanProductPrice(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = parseFloat(String(value).replace(',', '.').trim());
+    return Number.isNaN(number) ? null : number;
+}
+
+function resolvePromoExpiration(promoPrice, rawExpiration) {
+    if (promoPrice === null) return null;
+    if (!rawExpiration) return new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    const expiration = String(rawExpiration).trim();
+    const normalizedExpiration = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(expiration)
+        ? `${expiration}-03:00`
+        : expiration;
+    const parsedExpiration = new Date(normalizedExpiration);
+    return !Number.isNaN(parsedExpiration.getTime())
+        ? parsedExpiration
+        : new Date(Date.now() + 24 * 60 * 60 * 1000);
+}
+
+async function notifyProductPromotion(storeId, productId, name, promoPrice, promoExpires) {
+    if (promoPrice === null || !promoExpires || promoExpires <= new Date()) return;
+    try {
+        const storeLocation = await pool.query('SELECT city, state FROM stores WHERE id = $1', [storeId]);
+        if (!storeLocation.rows.length) return;
+        const { city, state } = storeLocation.rows[0];
+        await sendCityPush(pool, {
+            city, state,
+            notification: {
+                title: `🔥 Promoção relâmpago em ${city}`,
+                body: `${name}: R$ ${Number(promoPrice).toFixed(2).replace('.', ',')}`,
+                url: `/store_profile.html?id=${encodeURIComponent(storeId)}`,
+                tag: `promo-${storeId}-${productId}`
+            }
+        });
+    } catch (pushError) {
+        console.error('Promoção salva, mas não foi possível notificar:', pushError.message);
+    }
+}
+
 app.post('/api/products', async (req, res) => {
     let { name, price, category, image_url, store_id, promo_price, promo_expires_at } = req.body;
+    name = typeof name === 'string' ? name.trim() : '';
+    store_id = Number(store_id);
 
-    if (!name || !price || !category || !store_id) {
+    if (!name || name.length > 255 || price === null || price === undefined || price === '' || !category || !Number.isSafeInteger(store_id) || store_id <= 0) {
         return res.status(400).json({ error: 'Todos os campos obrigatórios devem ser preenchidos: nome, preço, categoria e ID da loja.' });
     }
 
-    // Helper para limpar e formatar preços (aceita vírgula ou ponto)
-    const cleanPrice = (val) => {
-        if (val === null || val === undefined || val === '') return null;
-        const strVal = String(val).replace(',', '.').trim();
-        const num = parseFloat(strVal);
-        return isNaN(num) ? null : num;
-    };
-
-    const finalPrice = cleanPrice(price);
-    let finalPromoPrice = cleanPrice(promo_price);
+    const finalPrice = cleanProductPrice(price);
+    let finalPromoPrice = cleanProductPrice(promo_price);
 
     if (finalPrice === null) {
         return res.status(400).json({ error: 'O preço informado é inválido.' });
@@ -463,6 +501,20 @@ app.post('/api/products', async (req, res) => {
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
+
+        const normalizedName = normalizeProductName(name);
+        await client.query('SELECT pg_advisory_xact_lock($1::integer, hashtext($2))', [store_id, normalizedName]);
+        const storeProducts = await client.query(
+            `SELECT p.name
+             FROM products p
+             JOIN prices pr ON pr.product_id = p.id
+             WHERE pr.store_id = $1`,
+            [store_id]
+        );
+        if (storeProducts.rows.some(product => normalizeProductName(product.name) === normalizedName)) {
+            await client.query('ROLLBACK');
+            return res.status(409).json({ error: 'Este produto já está cadastrado nesta loja. Edite o produto existente.' });
+        }
 
         // Etapa 1: Insere ou atualiza o produto e retorna o ID de forma atômica.
         // Se o produto já existe (com base no 'name'), atualiza a categoria para garantir que esteja sempre a mais recente.
@@ -478,18 +530,7 @@ app.post('/api/products', async (req, res) => {
         const productId = productResult.rows[0].id;
 
         // Etapa 2: Insere ou atualiza o preço na tabela `prices`.
-        let promoExpires = null;
-        if (finalPromoPrice !== null) {
-            if (promo_expires_at) {
-                const normalizedExpires = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(String(promo_expires_at).trim())
-                    ? `${String(promo_expires_at).trim()}-03:00`
-                    : promo_expires_at;
-                const parsedExpires = new Date(normalizedExpires);
-                promoExpires = !Number.isNaN(parsedExpires.getTime()) ? parsedExpires : new Date(Date.now() + 24 * 60 * 60 * 1000);
-            } else {
-                promoExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
-            }
-        }
+        const promoExpires = resolvePromoExpiration(finalPromoPrice, promo_expires_at);
         
         const upsertPriceQuery = `
             INSERT INTO prices (store_id, product_id, price, image_url, promo_price, promo_expires_at, is_highlighted)
@@ -505,23 +546,7 @@ app.post('/api/products', async (req, res) => {
         await client.query(upsertPriceQuery, [store_id, productId, finalPrice, image_url, finalPromoPrice, promoExpires, req.body.is_highlighted || false]);
 
         await client.query('COMMIT');
-        if (finalPromoPrice !== null && promoExpires > new Date()) {
-            try {
-                const storeLocation = await pool.query('SELECT city, state FROM stores WHERE id = $1', [store_id]);
-                if (storeLocation.rows.length) {
-                    const { city, state } = storeLocation.rows[0];
-                    await sendCityPush(pool, {
-                        city, state,
-                        notification: {
-                            title: `🔥 Promoção relâmpago em ${city}`,
-                            body: `${name}: R$ ${Number(finalPromoPrice).toFixed(2).replace('.', ',')}`,
-                            url: `/store_profile.html?id=${encodeURIComponent(store_id)}`,
-                            tag: `promo-${store_id}-${productId}`
-                        }
-                    });
-                }
-            } catch (pushError) { console.error('Promoção salva, mas não foi possível notificar:', pushError.message); }
-        }
+        await notifyProductPromotion(store_id, productId, name, finalPromoPrice, promoExpires);
         res.status(201).json({ success: true, message: 'Produto salvo com sucesso!' });
 
     } catch (e) {
@@ -533,6 +558,101 @@ app.post('/api/products', async (req, res) => {
         });
     } finally {
         client.release();
+    }
+});
+
+app.put('/api/products/:productId', async (req, res) => {
+    const productId = Number(req.params.productId);
+    const storeId = Number(req.body?.store_id);
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const { price, category, image_url, promo_price, promo_expires_at } = req.body || {};
+
+    if (!Number.isSafeInteger(productId) || productId <= 0 || !Number.isSafeInteger(storeId) || storeId <= 0 ||
+        !name || name.length > 255 || price === null || price === undefined || price === '' || !category) {
+        return res.status(400).json({ error: 'Nome, preço, categoria, loja e produto válidos são obrigatórios.' });
+    }
+
+    const finalPrice = cleanProductPrice(price);
+    let finalPromoPrice = cleanProductPrice(promo_price);
+    if (finalPrice === null) return res.status(400).json({ error: 'O preço informado é inválido.' });
+    if (finalPromoPrice !== null && finalPromoPrice >= finalPrice) finalPromoPrice = null;
+    const promoExpires = resolvePromoExpiration(finalPromoPrice, promo_expires_at);
+
+    let client;
+    let transactionStarted = false;
+    try {
+        client = await pool.connect();
+        await client.query('BEGIN');
+        transactionStarted = true;
+
+        const currentPrice = await client.query(
+            'SELECT 1 FROM prices WHERE store_id = $1 AND product_id = $2 FOR UPDATE',
+            [storeId, productId]
+        );
+        if (!currentPrice.rowCount) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
+            return res.status(404).json({ error: 'Este produto não está cadastrado nesta loja.' });
+        }
+
+        const normalizedName = normalizeProductName(name);
+        await client.query('SELECT pg_advisory_xact_lock($1::integer, hashtext($2))', [storeId, normalizedName]);
+        const otherStoreProducts = await client.query(
+            `SELECT p.id, p.name
+             FROM products p
+             JOIN prices pr ON pr.product_id = p.id
+             WHERE pr.store_id = $1 AND p.id <> $2`,
+            [storeId, productId]
+        );
+        if (otherStoreProducts.rows.some(product => normalizeProductName(product.name) === normalizedName)) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
+            return res.status(409).json({ error: 'Outro produto com esse nome já está cadastrado nesta loja.' });
+        }
+
+        // Product names are shared in the catalog; relink only this store's price row.
+        const productResult = await client.query(
+            `INSERT INTO products (name, category)
+             VALUES ($1, $2)
+            ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+             RETURNING id`,
+            [name, category]
+        );
+        const updatedProductId = productResult.rows[0].id;
+        const priceResult = await client.query(
+            `UPDATE prices
+             SET product_id = $1, price = $2, image_url = $3, promo_price = $4, promo_expires_at = $5
+             WHERE store_id = $6 AND product_id = $7`,
+            [updatedProductId, finalPrice, image_url || null, finalPromoPrice, promoExpires, storeId, productId]
+        );
+        if (!priceResult.rowCount) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
+            return res.status(404).json({ error: 'Este produto não está cadastrado nesta loja.' });
+        }
+
+        if (updatedProductId !== productId) {
+            await client.query(
+                `DELETE FROM products p
+                 WHERE p.id = $1
+                 AND NOT EXISTS (SELECT 1 FROM prices pr WHERE pr.product_id = p.id)`,
+                [productId]
+            );
+        }
+
+        await client.query('COMMIT');
+        transactionStarted = false;
+        await notifyProductPromotion(storeId, updatedProductId, name, finalPromoPrice, promoExpires);
+        return res.json({ success: true, message: 'Produto atualizado com sucesso!' });
+    } catch (error) {
+        if (client && transactionStarted) await client.query('ROLLBACK');
+        if (error.code === '23505') {
+            return res.status(409).json({ error: 'Outro produto com esse nome já está cadastrado nesta loja.' });
+        }
+        console.error('Erro ao atualizar produto do lojista:', error);
+        return res.status(500).json({ error: 'Erro no servidor ao atualizar o produto.', details: error.message });
+    } finally {
+        if (client) client.release();
     }
 });
 

@@ -13,6 +13,7 @@ const API_BASE_URL = isLocal ? 'http://localhost:3000' : '';
 const form = document.getElementById('search-form');
 const resultsContainer = document.getElementById('results');
 const DEFAULT_CUSTOMER_LOCATION = Object.freeze({ city: 'Ananás', state: 'TO' });
+const CITY_NOTIFICATION_PROMPT_PENDING = 'cityNotificationPromptPending';
 let promoInterval; // Global interval for timers
 let offersScrollInterval; // Carousel interval
 
@@ -146,6 +147,7 @@ async function checkCustomerCep(event) {
         };
         
         localStorage.setItem('customer_location', JSON.stringify(locationData));
+        sessionStorage.setItem(CITY_NOTIFICATION_PROMPT_PENDING, '1');
         const footerCepInput = document.getElementById('footer-cep-input');
         if (footerCepInput) footerCepInput.value = '';
         updateLocationButton();
@@ -161,6 +163,7 @@ async function checkCustomerCep(event) {
 
 function clearCustomerLocation() {
     localStorage.removeItem('customer_location');
+    sessionStorage.removeItem(CITY_NOTIFICATION_PROMPT_PENDING);
     updateLocationButton();
     location.reload();
 }
@@ -900,6 +903,37 @@ function setCityNotificationButtonState(button, active, location) {
     button.title = label;
 }
 
+async function maybePromptForCityNotifications() {
+    if (sessionStorage.getItem(CITY_NOTIFICATION_PROMPT_PENDING) !== '1') return;
+    sessionStorage.removeItem(CITY_NOTIFICATION_PROMPT_PENDING);
+
+    const location = getCustomerLocation();
+    if (!location || !('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+
+    try {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const subscription = registration ? await registration.pushManager.getSubscription() : null;
+        if (subscription) return;
+    } catch (error) {
+        console.error('Não foi possível verificar a inscrição de notificações:', error);
+        setCityNotificationStatus('Não foi possível verificar se os alertas já estão ativos. Tente pelo sino.');
+        return;
+    }
+
+    const prompt = document.getElementById('city-notification-prompt');
+    const cityLabel = document.getElementById('city-notification-prompt-city');
+    if (!prompt || !cityLabel) return;
+    cityLabel.textContent = `${location.city}/${location.state}`;
+    prompt.hidden = false;
+    document.getElementById('city-notification-prompt-confirm')?.focus();
+}
+
+function respondToCityNotificationsPrompt(activate) {
+    const prompt = document.getElementById('city-notification-prompt');
+    if (prompt) prompt.hidden = true;
+    if (activate) toggleCityNotifications();
+}
+
 function setCityNotificationStatus(message, success = false) {
     const status = document.getElementById('city-notifications-status');
     if (!status) return;
@@ -917,6 +951,10 @@ async function toggleCityNotifications() {
     }
     if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
         setCityNotificationStatus('Este navegador/dispositivo não oferece notificações push.');
+        return;
+    }
+    if (Notification.permission === 'denied') {
+        setCityNotificationStatus('Notificações bloqueadas pelo navegador. Altere a permissão deste site nas configurações.');
         return;
     }
     try {
@@ -977,6 +1015,7 @@ async function toggleCityNotifications() {
 window.addEventListener('load', () => {
     updateCityNotificationButton();
     refreshCityPushSubscription();
+    maybePromptForCityNotifications();
 });
 
 function shareSearchResults() {

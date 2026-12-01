@@ -1271,7 +1271,8 @@
         document.getElementById('add-product-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const btn = document.getElementById('save-btn');
-            const isUpdating = btn.textContent === 'Atualizar Produto';
+            const productId = document.getElementById('prod-id').value;
+            const isUpdating = Boolean(productId);
             
             const sourceType = document.getElementById('image-source-type').value;
             const fileInput = document.getElementById('prod-image');
@@ -1303,11 +1304,14 @@
                     ? new Date(rawPromoExpires).toISOString()
                     : null;
 
-                const res = await fetch(`${API_BASE_URL}/api/products`, {
-                    method: 'POST',
+                const endpoint = isUpdating
+                    ? `${API_BASE_URL}/api/products/${encodeURIComponent(productId)}`
+                    : `${API_BASE_URL}/api/products`;
+                const res = await fetch(endpoint, {
+                    method: isUpdating ? 'PUT' : 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        name: nameInput.value,
+                        name: nameInput.value.trim(),
                         price: priceInput.value,
                         category: categoryInput.value,
                         promo_price: promoInput.value || null,
@@ -1328,6 +1332,7 @@
                 alert('Erro na conexão: ' + err.message);
             } finally {
                 btn.disabled = false;
+                btn.textContent = document.getElementById('prod-id').value ? 'Atualizar Produto' : 'Salvar Produto';
             }
         });
 
@@ -1414,6 +1419,7 @@
         function triggerEdit(index) {
             showSellerTab('products', document.getElementById('seller-tab-products'));
             const p = merchantProducts[index];
+            document.getElementById('prod-id').value = p.id;
             document.getElementById('prod-name').value = p.name;
             document.getElementById('prod-price').value = p.price;
             document.getElementById('prod-category').value = p.category;
@@ -1449,6 +1455,7 @@
 
         function resetForm() {
             document.getElementById('add-product-form').reset();
+            document.getElementById('prod-id').value = '';
             document.getElementById('save-btn').textContent = "Salvar Produto";
             document.getElementById('cancel-edit-btn').style.display = 'none';
             document.getElementById('file-name-display').textContent = "📁 Clique para selecionar";
