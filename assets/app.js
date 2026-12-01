@@ -12,6 +12,7 @@ const isLocal = (
 const API_BASE_URL = isLocal ? 'http://localhost:3000' : '';
 const form = document.getElementById('search-form');
 const resultsContainer = document.getElementById('results');
+const DEFAULT_CUSTOMER_LOCATION = Object.freeze({ city: 'Ananás', state: 'TO' });
 let promoInterval; // Global interval for timers
 let offersScrollInterval; // Carousel interval
 
@@ -32,10 +33,7 @@ function getFullUrl(path) {
 }
 
 function getCustomerCity() {
-    try {
-        const loc = JSON.parse(localStorage.getItem('customer_location'));
-        return loc && loc.city ? loc.city : '';
-    } catch(e) { return ''; }
+    return getCustomerLocation()?.city || DEFAULT_CUSTOMER_LOCATION.city;
 }
 
 function getCustomerLocation() {
@@ -45,35 +43,34 @@ function getCustomerLocation() {
     } catch (e) { return null; }
 }
 
+function getCustomerLocationOrDefault() {
+    return getCustomerLocation() || DEFAULT_CUSTOMER_LOCATION;
+}
+
 function getCustomerLocationQuery() {
-    const locationData = getCustomerLocation();
+    const locationData = getCustomerLocationOrDefault();
     const query = new URLSearchParams();
-    if (locationData) {
-        query.set('city', locationData.city);
-        if (locationData.state) query.set('state', locationData.state);
-    }
+    query.set('city', locationData.city);
+    query.set('state', locationData.state);
     return query;
 }
 
 function openLocationModal() {
     if (typeof closeMobileHeaderMenu === 'function') closeMobileHeaderMenu();
-    document.getElementById('location-modal').style.display = 'flex';
-    try {
-        const loc = JSON.parse(localStorage.getItem('customer_location'));
-        if (loc && loc.cep) {
-            document.getElementById('customer-cep-input').value = loc.cep;
-            document.getElementById('customer-city-display').innerText = `${loc.city} - ${loc.state}`;
-            document.getElementById('customer-city-display').style.display = 'block';
-        }
-    } catch(e) {}
+    const cepInput = document.getElementById('customer-cep-input');
+    if (!cepInput) return;
+    cepInput.focus();
+    cepInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function updateLocationButton() {
-    const city = getCustomerCity();
-    const btnText = document.getElementById('location-btn-text');
-    if (btnText) {
-        btnText.innerText = city ? city : 'Informar CEP';
-    }
+    const location = getCustomerLocation();
+    const cepInput = document.getElementById('customer-cep-input');
+    if (cepInput) cepInput.value = '';
+    const cityLabel = document.getElementById('header-city-label');
+    if (cityLabel) cityLabel.textContent = `${getCustomerCity()} Conecta`;
+    const resetButton = document.getElementById('clear-customer-location-btn');
+    if (resetButton) resetButton.hidden = !location;
     updateCityEdition();
 }
 
@@ -81,9 +78,6 @@ function updateCityEdition() {
     const city = getCustomerCity() || 'Ananás';
 
     const editionText = `${city} Conecta`;
-    const brandName = document.getElementById('ac-brand-edition-name');
-    if (brandName) brandName.textContent = editionText;
-
     const edition = document.getElementById('ac-city-edition');
     if (edition) edition.textContent = `📍 Edição: ${editionText}`;
 
@@ -94,14 +88,7 @@ function updateCityEdition() {
     if (footerEdition) footerEdition.textContent = editionText;
 
     const footerCepInput = document.getElementById('footer-cep-input');
-    if (footerCepInput) {
-        try {
-            const loc = JSON.parse(localStorage.getItem('customer_location'));
-            footerCepInput.value = loc && loc.cep ? loc.cep : '';
-        } catch (e) {
-            footerCepInput.value = '';
-        }
-    }
+    if (footerCepInput) footerCepInput.value = '';
 
     document.querySelectorAll('[data-ac-city]').forEach(element => {
         element.textContent = city;
@@ -110,7 +97,10 @@ function updateCityEdition() {
 
 document.addEventListener('DOMContentLoaded', updateCityEdition);
 window.addEventListener('storage', event => {
-    if (event.key === 'customer_location') updateCityEdition();
+    if (event.key === 'customer_location') {
+        updateLocationButton();
+        updateCityNotificationButton();
+    }
 });
 
 async function submitFooterCep(event) {
@@ -124,21 +114,25 @@ async function submitFooterCep(event) {
     try {
         await checkCustomerCep();
     } finally {
-        if (status && getCustomerCity()) {
-            status.textContent = `Cidade atualizada: ${getCustomerCity()} Conecta`;
+        const location = getCustomerLocation();
+        if (status && location) {
+            status.textContent = `Cidade atualizada: ${location.city} Conecta`;
         }
     }
 }
 
-async function checkCustomerCep() {
-    const cepInput = document.getElementById('customer-cep-input').value.replace(/\D/g, '');
-    if (cepInput.length !== 8) {
+async function checkCustomerCep(event) {
+    if (event) event.preventDefault();
+    const cepField = document.getElementById('customer-cep-input');
+    if (!cepField) return;
+    const cep = cepField.value.replace(/\D/g, '');
+    if (cep.length !== 8) {
         alert('Por favor, informe um CEP válido com 8 dígitos.');
         return;
     }
     
     try {
-        const response = await fetch(`https://viacep.com.br/ws/${cepInput}/json/`);
+        const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
         const data = await response.json();
         if (data.erro) {
             alert('CEP não encontrado.');
@@ -146,20 +140,17 @@ async function checkCustomerCep() {
         }
         
         const locationData = {
-            cep: cepInput,
+            cep,
             city: data.localidade,
             state: data.uf
         };
         
         localStorage.setItem('customer_location', JSON.stringify(locationData));
         const footerCepInput = document.getElementById('footer-cep-input');
-        if (footerCepInput) footerCepInput.value = cepInput;
-        document.getElementById('customer-city-display').innerText = `${data.localidade} - ${data.uf}`;
-        document.getElementById('customer-city-display').style.display = 'block';
+        if (footerCepInput) footerCepInput.value = '';
         updateLocationButton();
         
         setTimeout(() => {
-            document.getElementById('location-modal').style.display = 'none';
             location.reload();
         }, 800);
         
@@ -171,7 +162,6 @@ async function checkCustomerCep() {
 function clearCustomerLocation() {
     localStorage.removeItem('customer_location');
     updateLocationButton();
-    document.getElementById('location-modal').style.display = 'none';
     location.reload();
 }
 
@@ -377,39 +367,8 @@ async function loadTrendingOffers() {
     } catch (e) { console.error(e); }
 }
 
-// Helper to ensure a location (CEP) is set before navigating to a store
-function ensureLocation(targetStoreId) {
-    return new Promise(resolve => {
-        if (getCustomerLocation()) {
-            // Location already set, proceed directly
-            resolve();
-            return;
-        }
-        // Store pending navigation target
-        localStorage.setItem('pendingStoreId', targetStoreId);
-        // Open the location modal for the user to enter CEP
-        openLocationModal();
-        // Poll for location being saved
-        const checkInterval = setInterval(() => {
-            if (getCustomerLocation()) {
-                clearInterval(checkInterval);
-                const pending = localStorage.getItem('pendingStoreId');
-                if (pending) {
-                    localStorage.removeItem('pendingStoreId');
-                    window.location.href = `store_profile.html?id=${pending}`;
-                }
-                resolve();
-            }
-        }, 500);
-    });
-}
-
-// Wrapper to navigate to a store, ensures location first
 function goToStore(storeId) {
-    // Garante que a localização esteja definida e, em seguida, redireciona para a página da loja
-    ensureLocation(storeId).then(() => {
-        window.location.href = `store_profile.html?id=${storeId}`;
-    });
+    window.location.href = `store_profile.html?id=${storeId}`;
 }
 
 // Global Init
@@ -513,8 +472,8 @@ async function loadHomeSeedSlides() {
     if (!carousel) return;
 
     try {
-        const location = getCustomerLocation();
-        const params = new URLSearchParams({ city: location ? location.city : 'Ananás', state: location ? location.state : 'TO' });
+        const location = getCustomerLocationOrDefault();
+        const params = new URLSearchParams({ city: location.city, state: location.state });
         const response = await fetch(`${API_BASE_URL}/api/home-slides?${params.toString()}`);
         if (!response.ok) throw new Error(`Falha ao carregar blocos iniciais (${response.status}).`);
         const slides = await response.json();
@@ -568,12 +527,6 @@ async function loadFeaturedPartners() {
         { label: "Hero's Burger", icon: '🍔', match: 'herosburger' }
     ];
 
-    const customerLocation = getCustomerLocation();
-    if (!customerLocation) {
-        container.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#64748b;">Informe seu CEP para ver parceiros da sua cidade. <button type="button" class="ac-catalog-link" onclick="openLocationModal()">Informar CEP</button></div>';
-        return;
-    }
-
     const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const matchesPartner = (name, key) => {
         const normalizedName = normalize(name);
@@ -616,11 +569,6 @@ async function loadFeaturedPartners() {
 }
 
 async function openFeaturedPartner(key) {
-    const customerLocation = getCustomerLocation();
-    if (!customerLocation) {
-        openLocationModal();
-        return;
-    }
     // Abra a aba durante o clique do usuário; depois da chamada à API, pop-ups
     // costumam ser bloqueados pelos navegadores.
     const partnerTab = key === 'herosburger' ? window.open('about:blank', '_blank') : null;
@@ -684,11 +632,7 @@ async function loadMerchants(category = '') {
     if (allStoresContainer) allStoresContainer.innerHTML = '<div role="status" style="grid-column:1/-1; text-align:center; padding:20px; color:#64748b;">Carregando lojistas cadastrados...</div>';
 
     try {
-        const location = getCustomerLocation();
-        if (!location) {
-            if (allStoresContainer) allStoresContainer.innerHTML = '<div style="text-align:center; width:100%; grid-column:1/-1; padding:20px; color:#64748b;">Informe seu CEP para ver estabelecimentos da sua cidade. <button type="button" class="ac-catalog-link" onclick="openLocationModal()">Informar CEP</button></div>';
-            return;
-        }
+        const location = getCustomerLocationOrDefault();
         const city = location.city;
         const categoryLabels = { comer: 'Restaurantes e lanchonetes', farmacias: 'Farmácias', ondeir: 'Bares e locais para sair' };
         const title = document.getElementById('partners-list-title');
@@ -746,12 +690,7 @@ async function loadLocalEvents() {
     const container = document.getElementById('agenda-events-list');
     const label = document.getElementById('agenda-city-label');
     if (!container) return;
-    const location = getCustomerLocation();
-    if (!location) {
-        container.innerHTML = '<div style="padding:22px;text-align:center;color:#64748b;">Informe seu CEP para ver eventos da sua cidade. <br><button type="button" class="ac-catalog-link" onclick="openLocationModal()">Informar CEP</button></div>';
-        if (label) label.textContent = 'A agenda mostra apenas eventos aprovados da cidade e UF do CEP escolhido.';
-        return;
-    }
+    const location = getCustomerLocationOrDefault();
     if (label) label.textContent = `Eventos aprovados em ${location.city} / ${location.state}`;
     container.innerHTML = '<p role="status">Buscando eventos da sua cidade...</p>';
     try {
@@ -938,15 +877,27 @@ async function updateCityNotificationButton() {
     try {
         const registration = await navigator.serviceWorker.getRegistration();
         if (!registration) {
-            button.textContent = '🔔 Ativar alertas';
+            setCityNotificationButtonState(button, false, location);
             return;
         }
         const subscription = await registration.pushManager.getSubscription();
-        button.textContent = subscription && location ? '🔔 Alertas ativos' : '🔔 Ativar alertas';
-        button.title = subscription && location ? `Notificações de ${location.city}/${location.state} — clique para desativar` : 'Ativar notificações da cidade selecionada pelo CEP';
+        setCityNotificationButtonState(button, Boolean(subscription && location), location);
     } catch (error) {
-        button.textContent = '🔔 Ativar alertas';
+        setCityNotificationButtonState(button, false, location);
     }
+}
+
+function setCityNotificationButtonState(button, active, location) {
+    button.textContent = '🔔';
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+    const label = active
+        ? `Desativar alertas de ${location.city}/${location.state}`
+        : location
+            ? `Ativar alertas de ${location.city}/${location.state}`
+            : 'Informe um CEP para ativar alertas da sua cidade';
+    button.setAttribute('aria-label', label);
+    button.title = label;
 }
 
 function setCityNotificationStatus(message, success = false) {

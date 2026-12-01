@@ -30,15 +30,20 @@
     <style>
         /* Mercado Local home layout: styles are namespaced to avoid changing shared app components. */
         .ac-home-header { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 5%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.1); }
-        .ac-brand-lockup { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+        .ac-brand-lockup { display: flex; flex: 0 0 auto; align-items: center; }
         .ac-header-actions { display: contents; }
         .ac-header-tools { display: contents; }
-        .ac-location-btn { display: flex; align-items: center; gap: 5px; max-width: 132px; padding: 8px 10px; border: 0; border-radius: 18px; background: #f1f5f9; color: var(--primary); font-size: .8rem; font-weight: 700; cursor: pointer; }
-        .ac-location-btn #location-btn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ac-brand { display: flex; flex-direction: column; color: #2e7d32; font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
-        .ac-brand small { display: block; margin-top: 3px; color: #64748b; font-size: .76rem; font-weight: 500; font-style: normal; }
-        .ac-header-city { max-width: none; white-space: nowrap; }
-        .ac-notifications-btn { padding: 8px 12px; border: 0; border-radius: 18px; background: #fff7ed; color: #9a3412; font-size: .8rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .ac-header-location { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+        .ac-header-location input { width: 120px; padding: 8px 10px; border: 1px solid #dbe3ec; border-radius: 9px; font: inherit; }
+        .ac-header-location button[type="submit"] { padding: 8px 11px; border: 0; border-radius: 9px; background: #e8f5e9; color: #2e7d32; font: inherit; font-weight: 700; cursor: pointer; }
+        .ac-header-city-label { color: #2e7d32; font-size: .82rem; font-weight: 700; }
+        .ac-header-edition { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+        .ac-header-slogan { color: #64748b; font-size: .66rem; font-weight: 500; }
+        .ac-header-reset-location { padding: 4px 7px; border: 0; background: transparent; color: #64748b; font: inherit; font-size: .72rem; text-decoration: underline; cursor: pointer; }
+        .ac-brand { display: flex; align-items: center; gap: 10px; color: #2e7d32; font-size: 1.15rem; font-weight: 700; line-height: 1.2; text-decoration: none; }
+        .ac-brand-logo { width: 58px; height: 58px; flex: 0 0 58px; border-radius: 50%; object-fit: cover; }
+        .ac-notifications-btn { display: grid; width: 40px; height: 40px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #fff7ed; color: #b45309; font-size: 1.25rem; cursor: pointer; }
+        .ac-notifications-btn.is-active { background: #dcfce7; color: #15803d; }
         .ac-notifications-status { max-width: 260px; color: #64748b; font-size: .78rem; }
         .ac-main-nav { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; margin-left: auto; }
         .ac-main-nav a { color: #333; font-size: .9rem; font-weight: 600; text-decoration: none; }
@@ -133,11 +138,15 @@
         }
         @media (max-width: 760px) {
             .ac-home-header { flex-direction: row; flex-wrap: wrap; gap: 10px; text-align: left; padding: 10px 4%; }
-            .ac-brand-lockup { flex-direction: column; align-items: flex-start; gap: 2px; }
+            .ac-brand-logo { width: 48px; height: 48px; flex-basis: 48px; }
+            .ac-brand { gap: 8px; font-size: 1rem; }
             .ac-header-actions { display: flex; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 4px 0; border-top: 1px solid #e2e8f0; }
             .ac-header-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+            .ac-notifications-btn { position: absolute; top: 10px; right: 4%; z-index: 2; }
+            .ac-header-location { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; gap: 7px; }
+            .ac-header-location input { width: 100%; min-width: 0; }
+            .ac-header-edition { grid-column: 1 / -1; }
             .ac-main-nav { display: none; }
-            .ac-header-city { align-self: auto; }
             .ac-shortcuts { grid-template-columns: 1fr; }
             .ac-featured-partners { grid-template-columns: 1fr; }
             .ac-hero-slide { min-height: 275px; padding: 30px 7% 68px; }
@@ -145,6 +154,9 @@
             .ac-purpose { margin-inline: -5.6%; }
         }
         @media (max-width: 600px) {
+            .ac-search .search-bar { flex-direction: row; align-items: stretch; gap: 8px; }
+            .ac-search .search-input { width: 0; min-width: 0; flex: 1 1 0; padding: 11px 12px; font-size: .95rem; }
+            .ac-search .search-btn { flex: 0 0 auto; padding: 0 8px; font-size: .72rem; white-space: nowrap; }
             .ac-footer { padding: 24px 16px 16px; }
             .ac-footer-inner { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 12px; }
             .ac-footer-inner > section:first-child { grid-column: 1 / -1; }
@@ -759,7 +771,12 @@
 
 <body>
     <header class="ac-home-header" id="page-top">
-        <div class="ac-brand-lockup"><a class="ac-brand" href="#inicio" onclick="showView('home')">🛒 MERCADO LOCAL</a><span id="ac-brand-edition-name">Ananás</span></div>
+        <div class="ac-brand-lockup">
+            <a class="ac-brand" href="#inicio" onclick="showView('home')">
+                <img class="ac-brand-logo" src="assets/logo.png" alt="Logo do Mercado Local">
+                <span>Mercado Local</span>
+            </a>
+        </div>
         <div id="ac-header-actions" class="ac-header-actions">
             <nav class="ac-main-nav" aria-label="Navegação principal">
                 <a href="index.html" id="nav-home" onclick="showView('home')">Início</a>
@@ -770,9 +787,17 @@
                 <a href="javascript:void(0)" onclick="sharePlatform()" class="bottom-nav-item ac-desktop-share-link"> <i>🔗</i></a>
             </nav>
             <div class="ac-header-tools">
-                <button id="city-notifications-btn" type="button" class="ac-notifications-btn" onclick="toggleCityNotifications()">🔔 Alertas</button>
+                <button id="city-notifications-btn" type="button" class="ac-notifications-btn" onclick="toggleCityNotifications()" aria-label="Ativar alertas" aria-pressed="false" title="Ativar alertas">🔔</button>
                 <span id="city-notifications-status" class="ac-notifications-status" role="status" aria-live="polite"></span>
-                <button type="button" class="ac-location-btn ac-header-city" onclick="openLocationModal()">Mudar Cidade</button>
+                <form class="ac-header-location" onsubmit="checkCustomerCep(event)">
+                    <input type="text" id="customer-cep-input" inputmode="numeric" autocomplete="postal-code" aria-label="CEP para selecionar a cidade" maxlength="9" placeholder="Digite seu CEP" oninput="this.value=this.value.replace(/[^0-9-]/g,'').slice(0,9)">
+                    <button type="submit">Buscar</button>
+                    <div class="ac-header-edition">
+                        <span id="header-city-label" class="ac-header-city-label" role="status">Ananás Conecta</span>
+                        <span class="ac-header-slogan">Conectando você ao que é nosso.</span>
+                    </div>
+                    <button id="clear-customer-location-btn" class="ac-header-reset-location" type="button" onclick="clearCustomerLocation()" hidden>Usar cidade padrão</button>
+                </form>
             </div>
         </div>
     </header>
@@ -886,8 +911,7 @@
 
         <section class="search-card ac-search" id="search-area">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
-                <h2 class="ac-search-title" style="margin:0;">🔎 Buscar produtos e preços</h2>
-                <button id="location-btn" class="ac-location-btn" onclick="openLocationModal()" aria-label="Informar ou alterar CEP" title="Informar ou alterar CEP"><span>📍</span> <span id="location-btn-text">Informar CEP</span></button>
+                <h2 class="ac-search-title" style="margin:0;">🔎 Buscar produtos em <span data-ac-city>Ananás</span></h2>
             </div>
             <form id="search-form" class="search-bar">
                 <input type="text" id="product" class="search-input"
@@ -953,25 +977,7 @@
         <article class="ac-event-detail-card"><button type="button" onclick="closeAgendaEvent()" aria-label="Fechar detalhes" style="float:right;border:0;background:none;font-size:1.5rem;cursor:pointer;">&times;</button><div id="agenda-event-detail"></div></article>
     </div>
 
-    <!-- MODAL: LOCALIZAÇÃO DO CLIENTE -->
-    <div id="location-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9000; align-items:center; justify-content:center; padding:20px;">
-        <div style="background:#fff; width:100%; max-width:400px; padding:32px; border-radius:24px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                <h2 style="margin:0; font-size:1.25rem;">📍 Mudar Cidade</h2>
-                <button onclick="document.getElementById('location-modal').style.display='none'" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
-            </div>
-            <p style="color:#64748b; font-size:0.9rem; margin-bottom:24px;">Informe seu CEP para vermos as lojas disponíveis na sua cidade.</p>
-            <div style="margin-bottom:16px;">
-                <input type="text" id="customer-cep-input" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="Digite seu CEP" style="width:100%; padding:14px; border:2px solid #e2e8f0; border-radius:12px; font-size:1.1rem; text-align:center;">
-            </div>
-            <div id="customer-city-display" style="text-align:center; font-weight:600; color:var(--primary); margin-bottom:16px; display:none;"></div>
-            <button onclick="checkCustomerCep()" style="width:100%; padding:14px; background:var(--primary); color:#fff; border:none; border-radius:12px; font-weight:700; font-size:1rem; cursor:pointer;">Confirmar CEP</button>
-            <button onclick="clearCustomerLocation()" style="width:100%; padding:14px; background:transparent; color:#ef4444; border:none; font-weight:600; font-size:0.9rem; cursor:pointer; margin-top:8px;">Ver todas as cidades (Limpar)</button>
-        </div>
-    </div>
-
-
-    <script src="assets/app.js?v=4.9"></script>
+    <script src="assets/app.js?v=5.2"></script>
     <script>
         // Local welcome carousel from the Mercado Local home model.
         document.getElementById('ac-footer-year').textContent = new Date().getFullYear();
