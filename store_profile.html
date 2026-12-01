@@ -834,6 +834,11 @@
             .promo-pill { top: 5px; left: 5px; padding: 2px 5px; font-size: .62rem; border-radius: 5px; }
         }
 
+        @media (max-width: 600px) {
+            .related-store-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+            .related-store-card { min-width: 0; padding: 10px; overflow-wrap: anywhere; font-size: .85rem; }
+        }
+
         @media (max-width: 420px) {
             .app-header { padding: 10px 12px; gap: 8px; }
             .header-store-info { min-width: 0; flex: 1; }
