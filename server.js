@@ -315,6 +315,7 @@ async function initializeDatabase() {
         await pool.query(`
             ALTER TABLE prices ADD COLUMN IF NOT EXISTS promo_price NUMERIC;
             ALTER TABLE prices ADD COLUMN IF NOT EXISTS promo_expires_at TIMESTAMP;
+            ALTER TABLE prices ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
         `);
         
         // Correção pontual, se necessário
@@ -480,8 +481,9 @@ async function notifyProductPromotion(storeId, productId, name, promoPrice, prom
 }
 
 app.post('/api/products', async (req, res) => {
-    let { name, price, category, image_url, store_id, promo_price, promo_expires_at } = req.body;
+    let { name, price, category, image_url, store_id, promo_price, promo_expires_at, description } = req.body;
     name = typeof name === 'string' ? name.trim() : '';
+    description = typeof description === 'string' ? description.trim().slice(0, 2000) : '';
     store_id = Number(store_id);
 
     if (!name || name.length > 255 || price === null || price === undefined || price === '' || !category || !Number.isSafeInteger(store_id) || store_id <= 0) {
@@ -535,17 +537,18 @@ app.post('/api/products', async (req, res) => {
         const promoExpires = resolvePromoExpiration(finalPromoPrice, promo_expires_at);
         
         const upsertPriceQuery = `
-            INSERT INTO prices (store_id, product_id, price, image_url, promo_price, promo_expires_at, is_highlighted)
-            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            INSERT INTO prices (store_id, product_id, price, image_url, promo_price, promo_expires_at, is_highlighted, description)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             ON CONFLICT (store_id, product_id)
             DO UPDATE SET
                 price = EXCLUDED.price,
                 image_url = EXCLUDED.image_url,
                 is_highlighted = EXCLUDED.is_highlighted,
                 promo_price = EXCLUDED.promo_price,
-                promo_expires_at = EXCLUDED.promo_expires_at;
+                promo_expires_at = EXCLUDED.promo_expires_at,
+                description = EXCLUDED.description;
         `;
-        await client.query(upsertPriceQuery, [store_id, productId, finalPrice, image_url, finalPromoPrice, promoExpires, req.body.is_highlighted || false]);
+        await client.query(upsertPriceQuery, [store_id, productId, finalPrice, image_url, finalPromoPrice, promoExpires, req.body.is_highlighted || false, description]);
 
         await client.query('COMMIT');
         await notifyProductPromotion(store_id, productId, name, finalPromoPrice, promoExpires, image_url);
@@ -568,6 +571,7 @@ app.put('/api/products/:productId', async (req, res) => {
     const storeId = Number(req.body?.store_id);
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const { price, category, image_url, promo_price, promo_expires_at } = req.body || {};
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 2000) : '';
 
     if (!Number.isSafeInteger(productId) || productId <= 0 || !Number.isSafeInteger(storeId) || storeId <= 0 ||
         !name || name.length > 255 || price === null || price === undefined || price === '' || !category) {
@@ -623,9 +627,9 @@ app.put('/api/products/:productId', async (req, res) => {
         const updatedProductId = productResult.rows[0].id;
         const priceResult = await client.query(
             `UPDATE prices
-             SET product_id = $1, price = $2, image_url = $3, promo_price = $4, promo_expires_at = $5
-             WHERE store_id = $6 AND product_id = $7`,
-            [updatedProductId, finalPrice, image_url || null, finalPromoPrice, promoExpires, storeId, productId]
+             SET product_id = $1, price = $2, image_url = $3, promo_price = $4, promo_expires_at = $5, description = $6
+             WHERE store_id = $7 AND product_id = $8`,
+            [updatedProductId, finalPrice, image_url || null, finalPromoPrice, promoExpires, description, storeId, productId]
         );
         if (!priceResult.rowCount) {
             await client.query('ROLLBACK');
@@ -679,7 +683,8 @@ app.get('/api/merchant/products', async (req, res) => {
                 pr.promo_price,
                 pr.promo_expires_at,
                 pr.image_url,
-                pr.is_highlighted
+                pr.is_highlighted,
+                pr.description
              FROM products p
              JOIN prices pr ON p.id = pr.product_id
              WHERE pr.store_id = $1

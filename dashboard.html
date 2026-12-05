@@ -634,6 +634,12 @@
                             </div>
 
                             <div class="form-group">
+                                <label for="prod-description">Descrição do Produto</label>
+                                <textarea id="prod-description" class="form-control" rows="4" maxlength="2000" placeholder="Ex: Tamanho, marca, material, composição, validade ou detalhes importantes"></textarea>
+                                <small style="color: var(--gray-500); font-size: 0.8rem;">Esta descrição será exibida na vitrine da sua loja.</small>
+                            </div>
+
+                            <div class="form-group">
                                 <label>Imagem do Produto</label>
                                 <div style="display: flex; gap: 8px; margin-bottom: 8px;">
                                     <select id="image-source-type" class="form-control" style="width: auto;">
@@ -1281,6 +1287,7 @@
             const priceInput = document.getElementById('prod-price');
             const categoryInput = document.getElementById('prod-category');
             const promoInput = document.getElementById('prod-promo');
+            const descriptionInput = document.getElementById('prod-description');
 
             btn.disabled = true;
             btn.textContent = "Processando...";
@@ -1317,6 +1324,7 @@
                         promo_price: promoInput.value || null,
                         promo_expires_at: promoExpiresIso,
                         image_url: finalImageUrl,
+                        description: descriptionInput.value,
                         store_id: storeId
                     })
                 });
@@ -1424,6 +1432,7 @@
             document.getElementById('prod-price').value = p.price;
             document.getElementById('prod-category').value = p.category;
             document.getElementById('prod-promo').value = p.promo_price || '';
+            document.getElementById('prod-description').value = p.description || '';
             
             const promoExpiresDate = p.promo_expires_at ? new Date(p.promo_expires_at) : null;
             if (promoExpiresDate && !Number.isNaN(promoExpiresDate.getTime()) && promoExpiresDate > new Date()) {

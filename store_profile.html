@@ -1053,9 +1053,7 @@
                         <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">(4.9 estrelas / 48 vendas)</span>
                     </div>
 
-                    <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 24px;">
-                        Garantia de procedência e qualidade direto do produtor. Produto inspecionado e embalado sob rigorosos controles de higiene. Perfeito para o consumo de sua família!
-                    </p>
+                    <p id="details-product-description" style="display: none; white-space: pre-line; font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 24px;"></p>
 
                     <div class="details-price-box">
                         <div style="display: flex; flex-direction: column; gap: 4px;">
@@ -1520,6 +1518,10 @@
             document.getElementById('details-product-img').src = product.image_url ? getFullUrl(product.image_url) : 'https://placehold.co/400x400/f8fafc/64748b?text=Produto';
             document.getElementById('details-product-category').innerText = product.category || 'Geral';
             document.getElementById('details-product-name').innerText = product.name;
+            const descriptionEl = document.getElementById('details-product-description');
+            const productDescription = String(product.description || '').trim();
+            descriptionEl.textContent = productDescription;
+            descriptionEl.style.display = productDescription ? 'block' : 'none';
 
             const oldPriceEl = document.getElementById('details-old-price');
             const promoBadge = document.getElementById('details-promo-badge');
